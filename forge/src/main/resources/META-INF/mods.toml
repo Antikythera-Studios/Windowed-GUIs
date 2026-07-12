@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[40,)"
+license = "All Rights Reserved"
+
+[[dependencies.windowedguis]]
+    modId = "forge"
+    mandatory = true
+    versionRange = "[40,)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.windowedguis]]
+    modId = "minecraft"
+    mandatory = true
+    versionRange = "[1.18.2,1.19)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.windowedguis]]
+    modId = "architectury"
+    mandatory = true
+    versionRange = "[4,)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[mods]]
+    modId = "windowedguis"
+    version = "${version}"
+    displayName = "WindowedGuis"
+    description = "Windowed GUIs."
+    authors = "guivnf"
+    logoFile = "icon.png"
+
+[[mixins]]
+    config = "windowedguis.mixins.json"
+
+[[mixins]]
+    config = "windowedguis.forge.mixins.json"

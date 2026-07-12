@@ -1,0 +1,31 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "me.guivnf.mods.windowedguis.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "ContainerOpenersCounterMixin",
+    "ServerGamePacketListenerImplMixin",
+    "ServerPlayerMixin",
+    "accessor.AbstractContainerMenuAccessor"
+  ],
+  "client": [
+    "AbstractContainerScreenTooltipMixin",
+    "ClientPacketListenerMixin",
+    "CreativeModeInventoryScreenMixin",
+    "LocalPlayerMixin",
+    "MinecraftMixin",
+    "MultiPlayerGameModeMixin",
+    "RecipeBookComponentMixin",
+    "ScreenMixin",
+    "accessor.AbstractContainerScreenAccessor",
+    "accessor.CreativeModeInventoryScreenAccessor",
+    "accessor.MouseHandlerAccessor",
+    "accessor.ScreenAccessor",
+    "compat.sophisticatedcore.SyncSlotStackMessageMixin",
+    "compat.sophisticatedcore.SyncContainerStacksMessageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

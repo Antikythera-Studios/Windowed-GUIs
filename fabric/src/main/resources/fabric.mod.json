@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "windowedguis",
+  "version": "${version}",
+  "name": "WindowedGuis",
+  "description": "Windowed GUIs.",
+  "authors": ["guivnf"],
+  "license": "All Rights Reserved",
+  "icon": "assets/windowedguis/icon.png",
+  "entrypoints": {
+    "main": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabric"],
+    "client": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabricClient"]
+  },
+  "mixins": [
+    "windowedguis.mixins.json",
+    "windowedguis.fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15",
+    "fabric-api": "*",
+    "architectury": ">=4",
+    "minecraft": "~1.18.2"
+  }
+}

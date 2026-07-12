@@ -1,0 +1,11 @@
+architectury {
+    common(project.enabled_platforms.split(","))
+}
+
+
+dependencies {
+    modImplementation "dev.architectury:architectury:${project.architectury_version}"
+
+    compileOnly "mezz.jei:jei-${project.mc_version}-common-api:${project.jei_version}"
+}
+

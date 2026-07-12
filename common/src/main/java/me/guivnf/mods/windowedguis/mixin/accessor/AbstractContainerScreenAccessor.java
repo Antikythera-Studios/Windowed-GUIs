@@ -1,0 +1,38 @@
+package me.guivnf.mods.windowedguis.mixin.accessor;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
+
+@Mixin(AbstractContainerScreen.class)
+public interface AbstractContainerScreenAccessor
+{
+    @Accessor("imageWidth")
+    int windowedguis$getImageWidth();
+
+    @Accessor("imageHeight")
+    int windowedguis$getImageHeight();
+
+    @Accessor("leftPos")
+    int windowedguis$getLeftPos();
+
+    @Accessor("leftPos")
+    void windowedguis$setLeftPos(int v);
+
+    @Accessor("topPos")
+    int windowedguis$getTopPos();
+
+    @Accessor("topPos")
+    void windowedguis$setTopPos(int v);
+
+    @Invoker("findSlot")
+    @Nullable
+    Slot windowedguis$findSlot(double mouseX, double mouseY);
+
+    @Invoker("renderTooltip")
+    void windowedguis$invokeRenderTooltip(PoseStack ps, int mx, int my);
+}

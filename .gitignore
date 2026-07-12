@@ -1,0 +1,34 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+.architectury-transformer
+libs
+src/api
+logs
+
+# other
+eclipse
+run
+
+# java
+*.class
+*.war
+*.ear
+
+#vscode
+.vscode
