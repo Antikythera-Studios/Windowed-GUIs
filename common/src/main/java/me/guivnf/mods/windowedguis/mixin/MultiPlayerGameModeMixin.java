@@ -3,7 +3,6 @@ package me.guivnf.mods.windowedguis.mixin;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
@@ -23,15 +22,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MultiPlayerGameModeMixin
 {
     @Inject(method = "useItemOn", at = @At("HEAD"))
-    private void windowedguis$captureBlockInteraction(LocalPlayer player, ClientLevel level,
+    private void windowedguis$captureBlockInteraction(LocalPlayer player,
                                                        InteractionHand hand, BlockHitResult hit,
                                                        CallbackInfoReturnable<?> cir)
     {
         if (hit == null) return;
         net.minecraft.core.BlockPos clicked = hit.getBlockPos();
 
+        Level level = player == null ? null : player.level;
         ItemStack held = player == null ? null : player.getItemInHand(hand);
-        if (held != null && !held.isEmpty()
+        if (level != null && held != null && !held.isEmpty()
             && held.getItem() instanceof net.minecraft.world.item.BlockItem)
         {
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(clicked);
@@ -68,7 +68,7 @@ public abstract class MultiPlayerGameModeMixin
     }
 
     @Inject(method = "useItem", at = @At("HEAD"))
-    private void windowedguis$captureItemUse(Player player, Level level,
+    private void windowedguis$captureItemUse(Player player,
                                               InteractionHand hand,
                                               CallbackInfoReturnable<?> cir)
     {
