@@ -13,7 +13,7 @@ def mcMinor = mcParts.length > 1 ? mcParts[1] : project.mc_version
 
 allprojects {
     group = project.mod_group
-    version = "${mcMinor}.${project.mod_version}-mc${project.mc_version}"
+    version = "${mcMinor}.${project.mod_version}-mc${project.mc_version_min}-${project.mc_version}"
 }
 
 subprojects {
@@ -51,13 +51,21 @@ subprojects {
         options.release = 17
     }
 
+    ext.modProps = [
+        "version"           : project.version,
+        "mc_version_range_forge" : project.mc_version_range_forge,
+        "mc_version_range_fabric": project.mc_version_range_fabric,
+        "architectury_version_min": project.architectury_version_min,
+        "forge_loader_min"  : project.forge_loader_min
+    ]
+
     processResources {
-        inputs.property "version", project.version
+        inputs.properties(modProps)
         filesMatching("META-INF/mods.toml") {
-            expand "version": project.version
+            expand modProps
         }
         filesMatching("fabric.mod.json") {
-            expand "version": project.version
+            expand modProps
         }
     }
 }

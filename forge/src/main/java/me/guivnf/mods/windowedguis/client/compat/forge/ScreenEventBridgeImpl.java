@@ -32,7 +32,7 @@ public final class ScreenEventBridgeImpl
                         : "null");
             }
             MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.DrawScreenEvent.Post(screen, stack, mouseX, mouseY, partial));
+                new ScreenEvent.Render.Post(screen, stack, mouseX, mouseY, partial));
         }
         catch (Throwable t)
         {
@@ -47,7 +47,7 @@ public final class ScreenEventBridgeImpl
         {
             List<GuiEventListener> listeners = new ArrayList<>(screen.children());
             MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.InitScreenEvent.Post(screen, listeners, NOOP, NOOP));
+                new ScreenEvent.Init.Post(screen, listeners, NOOP, NOOP));
         }
         catch (Throwable t)
         {
@@ -61,7 +61,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.BackgroundDrawnEvent(screen, stack));
+                new ScreenEvent.BackgroundRendered(screen, stack));
         }
         catch (Throwable t)
         {
@@ -75,7 +75,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseClickedEvent.Pre(screen, mx, my, button));
+                new ScreenEvent.MouseButtonPressed.Pre(screen, mx, my, button));
         }
         catch (Throwable t) { return false; }
     }
@@ -85,7 +85,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseReleasedEvent.Pre(screen, mx, my, button));
+                new ScreenEvent.MouseButtonReleased.Pre(screen, mx, my, button));
         }
         catch (Throwable t) { return false; }
     }
@@ -95,7 +95,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseScrollEvent.Pre(screen, mx, my, delta));
+                new ScreenEvent.MouseScrolled.Pre(screen, mx, my, delta));
         }
         catch (Throwable t) { return false; }
     }
@@ -105,7 +105,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyboardKeyPressedEvent.Pre(screen, keyCode, scanCode, modifiers));
+                new ScreenEvent.KeyPressed.Pre(screen, keyCode, scanCode, modifiers));
         }
         catch (Throwable t) { return false; }
     }
@@ -115,7 +115,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyboardKeyReleasedEvent.Pre(screen, keyCode, scanCode, modifiers));
+                new ScreenEvent.KeyReleased.Pre(screen, keyCode, scanCode, modifiers));
         }
         catch (Throwable t) { return false; }
     }
@@ -125,7 +125,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyboardCharTypedEvent.Pre(screen, codePoint, modifiers));
+                new ScreenEvent.CharacterTyped.Pre(screen, codePoint, modifiers));
         }
         catch (Throwable t) { return false; }
     }

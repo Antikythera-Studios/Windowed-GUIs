@@ -1,5 +1,9 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
+import net.minecraft.network.chat.Component;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -11,7 +15,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.network.chat.TextComponent;
 import net.minecraft.resources.ResourceLocation;
 
 import java.io.InputStream;
@@ -37,7 +40,7 @@ public class ScreenBlacklistScreen extends Screen
 
     public ScreenBlacklistScreen(Screen parent)
     {
-        super(new TextComponent("Screen Blacklist"));
+        super(Component.literal("Screen Blacklist"));
         this.parent = parent;
     }
 
@@ -50,9 +53,9 @@ public class ScreenBlacklistScreen extends Screen
             rows.add(new Row(e));
         }
 
-        addRenderableWidget(new Button(
+        addRenderableWidget(McCompat.button(
             width / 2 - 50, height - 26, 100, 20,
-            new TextComponent("Done"),
+            Component.literal("Done"),
             b -> onClose()));
 
         recomputeScrollLimit();
@@ -134,7 +137,7 @@ public class ScreenBlacklistScreen extends Screen
         renderBackground(ps);
         drawCenteredString(ps, font, title, width / 2, 12, 0xFFFFFFFF);
         drawCenteredString(ps, font,
-            new TextComponent(rows.size() + " known screens - toggle to keep windowing off"),
+            Component.literal(rows.size() + " known screens - toggle to keep windowing off"),
             width / 2, 24, 0xFFAAAAAA);
 
         int listTop = LIST_TOP;
@@ -165,7 +168,7 @@ public class ScreenBlacklistScreen extends Screen
             if (idx >= 0 && idx < rows.size())
             {
                 Row r = rows.get(idx);
-                renderTooltip(ps, new TextComponent(r.entry.fqcn), mouseX, mouseY);
+                renderTooltip(ps, Component.literal(r.entry.fqcn), mouseX, mouseY);
             }
         }
     }

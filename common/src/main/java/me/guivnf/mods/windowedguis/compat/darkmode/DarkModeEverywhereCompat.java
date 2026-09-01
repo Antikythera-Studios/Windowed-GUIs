@@ -1,16 +1,16 @@
 package me.guivnf.mods.windowedguis.compat.darkmode;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Widget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TranslatableComponent;
 
 public final class DarkModeEverywhereCompat
 {
@@ -29,7 +29,7 @@ public final class DarkModeEverywhereCompat
     {
         if (!(o instanceof Button b)) return false;
         Component msg = b.getMessage();
-        if (!(msg instanceof TranslatableComponent t)) return false;
+        if (!(msg.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t)) return false;
         return BUTTON_TRANSLATION_KEY.equals(t.getKey());
     }
 
@@ -41,14 +41,14 @@ public final class DarkModeEverywhereCompat
 
         for (int i = acc.windowedguis$getRenderables().size() - 1; i >= 0; i--)
         {
-            Widget w = acc.windowedguis$getRenderables().get(i);
+            Object w = acc.windowedguis$getRenderables().get(i);
             if (isDmeButton(w))
             {
                 acc.windowedguis$getRenderables().remove(i);
                 Button btn = (Button) w;
                 global = btn;
-                storedX = btn.x;
-                storedDistFromBottom = childHeight - btn.y;
+                storedX = McCompat.widgetX(btn);
+                storedDistFromBottom = childHeight - McCompat.widgetY(btn);
                 found = true;
             }
         }
@@ -60,8 +60,8 @@ public final class DarkModeEverywhereCompat
                 acc.windowedguis$getChildren().remove(i);
                 Button btn = (Button) l;
                 global = btn;
-                storedX = btn.x;
-                storedDistFromBottom = childHeight - btn.y;
+                storedX = McCompat.widgetX(btn);
+                storedDistFromBottom = childHeight - McCompat.widgetY(btn);
                 found = true;
             }
         }
@@ -91,8 +91,8 @@ public final class DarkModeEverywhereCompat
         }
         try
         {
-            global.x = storedX;
-            global.y = realScreenH - storedDistFromBottom;
+            McCompat.setWidgetX(global, storedX);
+            McCompat.setWidgetY(global, realScreenH - storedDistFromBottom);
             global.visible = true;
             global.render(ps, mouseX, mouseY, partial);
         }
@@ -115,8 +115,8 @@ public final class DarkModeEverywhereCompat
         if (global == null) return false;
         try
         {
-            if (mx < global.x || mx >= global.x + global.getWidth()) return false;
-            if (my < global.y || my >= global.y + global.getHeight()) return false;
+            if (mx < McCompat.widgetX(global) || mx >= McCompat.widgetX(global) + global.getWidth()) return false;
+            if (my < McCompat.widgetY(global) || my >= McCompat.widgetY(global) + global.getHeight()) return false;
             return global.mouseClicked(mx, my, button);
         }
         catch (Throwable t)
@@ -130,7 +130,7 @@ public final class DarkModeEverywhereCompat
     {
         if (global == null) return null;
         return new net.minecraft.client.renderer.Rect2i(
-            global.x, global.y, global.getWidth(), global.getHeight());
+            McCompat.widgetX(global), McCompat.widgetY(global), global.getWidth(), global.getHeight());
     }
 
     public static AbstractWidget globalForHoverCheck() { return global; }

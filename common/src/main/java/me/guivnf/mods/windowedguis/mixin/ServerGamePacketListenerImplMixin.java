@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
@@ -205,7 +207,7 @@ public abstract class ServerGamePacketListenerImplMixin
     private static String windowedguis$itemStr(ItemStack s)
     {
         if (s == null || s.isEmpty()) return "EMPTY";
-        return s.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath();
+        return s.getCount() + "x " + McCompat.itemPath(s);
     }
 
     @Unique
@@ -276,7 +278,7 @@ public abstract class ServerGamePacketListenerImplMixin
                 packet.getSlotNum(),
                 carried == null || carried.isEmpty() ? "EMPTY"
                     : carried.getCount() + "x "
-                      + net.minecraft.core.Registry.ITEM.getKey(carried.getItem()).getPath());
+                      + McCompat.itemPath(carried));
             windowedguis$syncCarriedToAll(player, player.inventoryMenu, carried);
             windowedguis$broadcastChangesExcept(player, player.inventoryMenu);
         }

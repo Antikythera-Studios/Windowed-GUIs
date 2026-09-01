@@ -1,6 +1,5 @@
 package me.guivnf.mods.windowedguis.mixin.accessor;
 
-import net.minecraft.client.gui.components.Widget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
@@ -13,7 +12,7 @@ import java.util.List;
 public interface ScreenAccessor
 {
     @Accessor("renderables")
-    List<Widget> windowedguis$getRenderables();
+    List<Object> windowedguis$getRenderables();
 
     @Accessor("children")
     List<GuiEventListener> windowedguis$getChildren();

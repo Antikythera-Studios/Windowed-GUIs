@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -245,7 +247,7 @@ public final class WindowManager
         lastInteractionMs = System.currentTimeMillis();
         me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
             "[WG-cap] item={}",
-            net.minecraft.core.Registry.ITEM.getKey(item));
+            McCompat.itemKey(item));
     }
 
     private static boolean isInteractionFresh()
@@ -334,7 +336,7 @@ public final class WindowManager
                 sb.append(i).append(':');
                 if (s.isEmpty()) sb.append("EMPTY");
                 else sb.append(s.getCount()).append('x').append(
-                    net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath());
+                    McCompat.itemPath(s));
                 sb.append(' ');
             }
             me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
@@ -348,7 +350,7 @@ public final class WindowManager
             && playerCreative)
         {
             dropTabsOfClass(net.minecraft.client.gui.screens.inventory.InventoryScreen.class);
-            mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player));
+            mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get()));
             return true;
         }
         if (containerScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
@@ -608,7 +610,7 @@ public final class WindowManager
         me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
             "[WG-c-CARRY-SYNC] menus=[{}] item={}",
             ids,
-            stack == null || stack.isEmpty() ? "EMPTY" : stack.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(stack.getItem()).getPath());
+            stack == null || stack.isEmpty() ? "EMPTY" : stack.getCount() + "x " + McCompat.itemPath(stack));
     }
 
     static void onWindowClosed(Window window)

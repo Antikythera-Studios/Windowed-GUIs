@@ -17,7 +17,7 @@ public final class WindowedGuisForgeInputHandler
     private static java.lang.reflect.Field drawEventMouseY;
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void onScreenDrawPost(ScreenEvent.DrawScreenEvent.Post e)
+    public static void onScreenDrawPost(ScreenEvent.Render.Post e)
     {
         if (!(e.getScreen() instanceof DesktopScreen ds)) return;
         if (!ds.isOverOwnArea(e.getMouseX(), e.getMouseY())) return;
@@ -25,8 +25,8 @@ public final class WindowedGuisForgeInputHandler
         {
             if (drawEventMouseX == null)
             {
-                drawEventMouseX = ScreenEvent.DrawScreenEvent.class.getDeclaredField("mouseX");
-                drawEventMouseY = ScreenEvent.DrawScreenEvent.class.getDeclaredField("mouseY");
+                drawEventMouseX = ScreenEvent.Render.class.getDeclaredField("mouseX");
+                drawEventMouseY = ScreenEvent.Render.class.getDeclaredField("mouseY");
                 drawEventMouseX.setAccessible(true);
                 drawEventMouseY.setAccessible(true);
             }
@@ -36,12 +36,12 @@ public final class WindowedGuisForgeInputHandler
         catch (ReflectiveOperationException ex)
         {
             WindowedGuisMod.LOGGER.warn(
-                "[WG] couldn't park mouseX/Y on DrawScreenEvent.Post (JEI tooltip may show through window)", ex);
+                "[WG] couldn't park mouseX/Y on Render.Post (JEI tooltip may show through window)", ex);
         }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onMouseClicked(ScreenEvent.MouseClickedEvent.Pre e)
+    public static void onMouseClicked(ScreenEvent.MouseButtonPressed.Pre e)
     {
         if (!(e.getScreen() instanceof DesktopScreen ds)) return;
         double mx = e.getMouseX();
@@ -52,7 +52,7 @@ public final class WindowedGuisForgeInputHandler
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onMouseReleased(ScreenEvent.MouseReleasedEvent.Pre e)
+    public static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre e)
     {
         if (!(e.getScreen() instanceof DesktopScreen ds)) return;
         double mx = e.getMouseX();
@@ -63,7 +63,7 @@ public final class WindowedGuisForgeInputHandler
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onMouseScroll(ScreenEvent.MouseScrollEvent.Pre e)
+    public static void onMouseScroll(ScreenEvent.MouseScrolled.Pre e)
     {
         if (!(e.getScreen() instanceof DesktopScreen ds)) return;
         double mx = e.getMouseX();

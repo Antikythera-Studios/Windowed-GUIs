@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -123,6 +125,6 @@ public abstract class MultiPlayerGameModeMixin
     private static String windowedguis$itemStr(net.minecraft.world.item.ItemStack s)
     {
         if (s == null || s.isEmpty()) return "EMPTY";
-        return s.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath();
+        return s.getCount() + "x " + McCompat.itemPath(s);
     }
 }

@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.config.WindowedGuisServerConfig;
@@ -8,7 +10,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
 import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ public class ConfigScreen extends Screen
 
     public ConfigScreen(Screen parent)
     {
-        super(new TextComponent("WindowedGuis Config"));
+        super(Component.literal("WindowedGuis Config"));
 
     }
 
@@ -94,20 +95,20 @@ public class ConfigScreen extends Screen
             () -> WindowedGuisConfig.hideInventoryInContainers,
             v -> WindowedGuisConfig.hideInventoryInContainers = v));
 
-        addRow(new Button(x, 0, w, 20,
-            new TextComponent("Manage Screen Blacklist..."),
+        addRow(McCompat.button(x, 0, w, 20,
+            Component.literal("Manage Screen Blacklist..."),
             b -> minecraft.setScreen(new ScreenBlacklistScreen(this))));
 
-        addRenderableWidget(new Button(cx - 105, height - 30, 100, 20,
-            new TextComponent("Reset Defaults"),
+        addRenderableWidget(McCompat.button(cx - 105, height - 30, 100, 20,
+            Component.literal("Reset Defaults"),
             b -> {
                 WindowedGuisConfig.resetToDefaults();
 
                 clearWidgets();
                 init();
             }));
-        addRenderableWidget(new Button(cx + 5, height - 30, 100, 20,
-            new TextComponent("Done"),
+        addRenderableWidget(McCompat.button(cx + 5, height - 30, 100, 20,
+            Component.literal("Done"),
             b -> onClose()));
 
         layoutRows();
@@ -136,11 +137,11 @@ public class ConfigScreen extends Screen
             w.active = shown;
             if (shown)
             {
-                w.y = VIEWPORT_TOP + slot * ROW_H;
+                McCompat.setWidgetY(w, VIEWPORT_TOP + slot * ROW_H);
             }
             else
             {
-                w.y = -1000;
+                McCompat.setWidgetY(w, -1000);
             }
         }
     }
@@ -244,7 +245,7 @@ public class ConfigScreen extends Screen
     private static Button boolButton(int x, int y, int w, int h, String label,
                                      BooleanSupplier get, Consumer<Boolean> set)
     {
-        return new Button(x, y, w, h, fmtBool(label, get.getAsBoolean()), b -> {
+        return McCompat.button(x, y, w, h, fmtBool(label, get.getAsBoolean()), b -> {
             boolean nv = !get.getAsBoolean();
             set.accept(nv);
             b.setMessage(fmtBool(label, nv));
@@ -252,7 +253,7 @@ public class ConfigScreen extends Screen
     }
     private static Component fmtBool(String label, boolean v)
     {
-        return new TextComponent(label + ": " + (v ? "ON" : "OFF"));
+        return Component.literal(label + ": " + (v ? "ON" : "OFF"));
     }
 
     private static final class DoubleSlider extends AbstractSliderButton
@@ -264,7 +265,7 @@ public class ConfigScreen extends Screen
         DoubleSlider(int x, int y, int w, int h, String label, double initial,
                      double min, double max, DoubleConsumer onChange)
         {
-            super(x, y, w, h, new TextComponent(""),
+            super(x, y, w, h, Component.literal(""),
                 (initial - min) / Math.max(0.0001, max - min));
             this.label = label;
             this.min = min;
@@ -285,7 +286,7 @@ public class ConfigScreen extends Screen
         {
             double v = current();
             String suffix = v == 0.0 ? "off" : (String.format("%.1f blocks", v));
-            setMessage(new TextComponent(label + ": " + suffix));
+            setMessage(Component.literal(label + ": " + suffix));
         }
 
         @Override
@@ -304,7 +305,7 @@ public class ConfigScreen extends Screen
         IntSlider(int x, int y, int w, int h, String label, int initial,
                   int min, int max, IntConsumer onChange)
         {
-            super(x, y, w, h, new TextComponent(""),
+            super(x, y, w, h, Component.literal(""),
                 (initial - min) / (double) Math.max(1, max - min));
             this.label = label;
             this.min = min;
@@ -321,7 +322,7 @@ public class ConfigScreen extends Screen
         @Override
         protected void updateMessage()
         {
-            setMessage(new TextComponent(label + ": " + current()));
+            setMessage(Component.literal(label + ": " + current()));
         }
 
         @Override

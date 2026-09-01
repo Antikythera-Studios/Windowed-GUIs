@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -82,7 +84,7 @@ public abstract class ClientPacketListenerMixin
     private static String windowedguis$itemStr(ItemStack s)
     {
         if (s == null || s.isEmpty()) return "EMPTY";
-        return s.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath();
+        return s.getCount() + "x " + McCompat.itemPath(s);
     }
 
     @Inject(method = "handleContainerContent", at = @At("HEAD"), cancellable = true)

@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import net.minecraft.client.Minecraft;
@@ -36,7 +38,7 @@ public abstract class CreativeModeInventoryScreenMixin
                 "[WG-c-CREATIVE] slotClicked broadcast carried={}",
                 carried == null || carried.isEmpty() ? "EMPTY"
                     : carried.getCount() + "x "
-                      + net.minecraft.core.Registry.ITEM.getKey(carried.getItem()).getPath());
+                      + McCompat.itemPath(carried));
         }
         catch (Throwable ignored) {}
     }

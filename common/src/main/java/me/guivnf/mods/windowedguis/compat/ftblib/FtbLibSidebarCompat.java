@@ -1,11 +1,12 @@
 package me.guivnf.mods.windowedguis.compat.ftblib;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.client.window.Taskbar;
 import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Widget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
@@ -48,7 +49,7 @@ public final class FtbLibSidebarCompat
 
         for (int i = acc.windowedguis$getRenderables().size() - 1; i >= 0; i--)
         {
-            Widget w = acc.windowedguis$getRenderables().get(i);
+            Object w = acc.windowedguis$getRenderables().get(i);
             if (isFtbWidget(w))
             {
                 acc.windowedguis$getRenderables().remove(i);
@@ -83,8 +84,8 @@ public final class FtbLibSidebarCompat
         {
             global.visible = true;
             global.render(ps, mouseX, mouseY - offset, partial);
-            lastX = global.x;
-            lastY = global.y + offset;
+            lastX = McCompat.widgetX(global);
+            lastY = McCompat.widgetY(global) + offset;
             lastW = global.getWidth();
             lastH = global.getHeight();
         }

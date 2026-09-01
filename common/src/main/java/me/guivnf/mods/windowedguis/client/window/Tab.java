@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -206,7 +208,7 @@ public final class Tab
 
         if (l instanceof net.minecraft.client.gui.components.AbstractWidget aw)
         {
-            return new int[]{aw.x, aw.y, aw.getWidth(), aw.getHeight()};
+            return new int[]{McCompat.widgetX(aw), McCompat.widgetY(aw), aw.getWidth(), aw.getHeight()};
         }
 
         java.lang.reflect.Method[] ms = BOUND_METHODS_CACHE.computeIfAbsent(
@@ -400,23 +402,15 @@ public final class Tab
             int modelScale = Math.max(2, Math.round((size * 0.85f) / Math.max(0.25f, fit)));
             int anchorX = x + size / 2;
             int anchorY = y + size - Math.max(1, size / 16);
-            try
-            {
-                net.minecraft.client.gui.screens.inventory.InventoryScreen
-                    .renderEntityInInventory(anchorX, anchorY, modelScale, 0.0f, 0.0f, le);
-                return;
-            }
-            catch (Throwable ignored)
-            {
-
-            }
+            if (me.guivnf.mods.windowedguis.compat.IconRenderCompat
+                    .renderEntity(ps, anchorX, anchorY, modelScale, le)) return;
         }
         ItemStack icon = taskbarIcon();
         if (icon.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (size == 16)
         {
-            mc.getItemRenderer().renderAndDecorateItem(icon, x, y);
+            me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(ps, icon, x, y);
             return;
         }
         float scale = size / 16.0f;
@@ -426,7 +420,7 @@ public final class Tab
         mv.translate(x, y, 0.0);
         mv.scale(scale, scale, 1.0f);
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
-        mc.getItemRenderer().renderAndDecorateItem(icon, 0, 0);
+        me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(ps, icon, 0, 0);
         mv.popPose();
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
     }
@@ -450,11 +444,11 @@ public final class Tab
                 if (item != Items.AIR) return new ItemStack(item);
 
                 net.minecraft.resources.ResourceLocation blockId =
-                    net.minecraft.core.Registry.BLOCK.getKey(bs.getBlock());
+                    McCompat.blockKey(bs.getBlock());
                 if (blockId != null)
                 {
                     net.minecraft.world.item.Item byId =
-                        net.minecraft.core.Registry.ITEM.get(blockId);
+                        McCompat.itemFromKey(blockId);
                     if (byId != null && byId != Items.AIR) return new ItemStack(byId);
                 }
             }

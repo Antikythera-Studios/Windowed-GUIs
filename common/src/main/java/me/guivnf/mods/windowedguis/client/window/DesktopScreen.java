@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import net.minecraft.network.chat.Component;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.Minecraft;
@@ -7,7 +9,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.TextComponent;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ public class DesktopScreen extends Screen
 
     public DesktopScreen()
     {
-        super(new TextComponent("WindowedGuis Desktop"));
+        super(Component.literal("WindowedGuis Desktop"));
     }
 
     public List<Window> getWindows()

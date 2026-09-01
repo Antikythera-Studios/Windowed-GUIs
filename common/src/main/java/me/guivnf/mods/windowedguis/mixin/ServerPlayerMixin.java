@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -162,7 +164,7 @@ public abstract class ServerPlayerMixin
                             sb.append(i).append(':');
                             if (s.isEmpty()) sb.append("EMPTY");
                             else sb.append(s.getCount()).append('x').append(
-                                net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath());
+                                McCompat.itemPath(s));
                             sb.append(' ');
                         }
                         me.guivnf.mods.windowedguis.WindowedGuisMod.debug(

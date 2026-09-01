@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
@@ -1195,7 +1197,7 @@ public class Window
                 {
                     net.minecraft.world.item.ItemStack si = under.getItem();
                     String itemStr = si.isEmpty() ? "EMPTY"
-                        : si.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(si.getItem()).getPath();
+                        : si.getCount() + "x " + McCompat.itemPath(si);
                     boolean mayPickUp = under.mayPickup(Minecraft.getInstance().player);
                     slotInfo = under.getClass().getSimpleName() + " idx=" + under.index
                         + " item=" + itemStr + " mayPickUp=" + mayPickUp;
@@ -1277,7 +1279,7 @@ public class Window
     private static String windowedguis$itemStr(net.minecraft.world.item.ItemStack s)
     {
         if (s == null || s.isEmpty()) return "EMPTY";
-        return s.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath();
+        return s.getCount() + "x " + McCompat.itemPath(s);
     }
 
     private void beginMove(double mx, double my)

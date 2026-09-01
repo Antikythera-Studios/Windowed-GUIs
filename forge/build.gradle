@@ -53,10 +53,10 @@ jar {
 }
 
 processResources {
-    inputs.property "version", project.version
+    inputs.properties(modProps)
 
     filesMatching("META-INF/mods.toml") {
-        expand "version": project.version
+        expand modProps
     }
 }
 

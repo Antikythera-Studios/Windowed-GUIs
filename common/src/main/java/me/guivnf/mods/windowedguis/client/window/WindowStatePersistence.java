@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -49,7 +51,7 @@ public final class WindowStatePersistence
         if (key instanceof Class<?> c) return "class:" + c.getName();
         if (key instanceof Item item)
         {
-            ResourceLocation id = Registry.ITEM.getKey(item);
+            ResourceLocation id = McCompat.itemKey(item);
             return id == null ? null : "item:" + id;
         }
         return null;
@@ -69,8 +71,7 @@ public final class WindowStatePersistence
             String id = s.substring("item:".length());
             ResourceLocation rl = ResourceLocation.tryParse(id);
             if (rl == null) return null;
-            if (!Registry.ITEM.containsKey(rl)) return null;
-            return Registry.ITEM.get(rl);
+            return McCompat.itemFromKey(rl);
         }
         return null;
     }

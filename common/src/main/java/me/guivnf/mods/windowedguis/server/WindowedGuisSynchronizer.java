@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.server;
 
+import me.guivnf.mods.windowedguis.compat.McCompat;
+
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -98,6 +100,6 @@ public final class WindowedGuisSynchronizer implements ContainerSynchronizer
     private static String itemStr(ItemStack s)
     {
         if (s == null || s.isEmpty()) return "EMPTY";
-        return s.getCount() + "x " + net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath();
+        return s.getCount() + "x " + McCompat.itemPath(s);
     }
 }
