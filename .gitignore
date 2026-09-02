@@ -32,3 +32,8 @@ run
 
 #vscode
 .vscode
+
+# publishing secrets (never commit tokens/webhooks)
+publish-secrets.sh
+.env
+.env.*
