@@ -6,7 +6,7 @@ No more closing one GUI just to open another. Pin the windows you use most, mini
 
 <p align="center">
   <img
-    src="branding/banner.png"
+    src="assets/branding/banner.png"
     alt="Windowed GUIs"
     width="640"
   />
