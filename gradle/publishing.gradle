@@ -135,12 +135,12 @@ publishMods {
             webhookUrl = discordWebhook
             dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
             username = "Update Notification"
-            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.19.3-1.19.4/assets/branding/icon.png"
+            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.19.3-1.19.4/common/src/main/resources/assets/branding/icon.png"
             content = changelog.map { "# ${mod_name} ${modFullVersion} is out!\n\n" + it }
             style {
                 look = "MODERN"
                 link = "EMBED"
-                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.19.3-1.19.4/assets/branding/icon.png"
+                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.19.3-1.19.4/common/src/main/resources/assets/branding/icon.png"
             }
         }
     }
