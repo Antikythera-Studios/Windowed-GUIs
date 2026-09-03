@@ -81,6 +81,8 @@ publishMods {
         projectId = curseforge_id
         projectSlug = curseforge_slug
         minecraftVersions.addAll(supportedMcVersions)
+        clientRequired = true
+        serverRequired = true
     }
 
     // Shared Modrinth options.
