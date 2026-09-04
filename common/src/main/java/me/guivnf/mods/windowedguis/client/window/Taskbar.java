@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 import java.util.ArrayList;
@@ -168,7 +168,7 @@ public final class Taskbar
 
     public static boolean isHidden() { return hidden; }
 
-    public static void render(PoseStack ps, int mouseX, int mouseY, float partial)
+    public static void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
 
         if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.hideTaskbar)
@@ -191,15 +191,15 @@ public final class Taskbar
 
         if (hidden)
         {
-            renderHiddenHandle(ps, mouseX, mouseY);
+            renderHiddenHandle(gg, mouseX, mouseY);
             return;
         }
 
         Minecraft mc = Minecraft.getInstance();
         int screenW = mc.getWindow().getGuiScaledWidth();
 
-        GuiComponent.fill(ps, 0, 0, screenW, HEIGHT, 0xC0202020);
-        GuiComponent.fill(ps, 0, HEIGHT, screenW, HEIGHT + 1, 0xFF606060);
+        gg.fill( 0, 0, screenW, HEIGHT, 0xC0202020);
+        gg.fill( 0, HEIGHT, screenW, HEIGHT + 1, 0xFF606060);
 
         int gearW = HEIGHT;
         int rightReserve = gearW + OVF_GAP;
@@ -244,15 +244,15 @@ public final class Taskbar
 
         for (int i = 0; i < visibleCount; i++)
         {
-            renderEntry(ps, groups.get(scrollIndex + i), mouseX, mouseY);
+            renderEntry(gg, groups.get(scrollIndex + i), mouseX, mouseY);
         }
 
-        renderRightChrome(ps, mouseX, mouseY, screenW);
+        renderRightChrome(gg, mouseX, mouseY, screenW);
 
         if (openGroup != null)
         {
             Group g = findGroupByType(groups, openGroup);
-            if (g != null && g.windows.size() > 1) renderDropdown(ps, g, mouseX, mouseY);
+            if (g != null && g.windows.size() > 1) renderDropdown(gg, g, mouseX, mouseY);
             else openGroup = null;
         }
         else
@@ -260,12 +260,12 @@ public final class Taskbar
             hoveredRowInOpenGroup = -1;
         }
 
-        renderGrip(ps, mouseX, mouseY);
+        renderGrip(gg, mouseX, mouseY);
 
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
-    private static void renderEntry(PoseStack ps, Group g, int mouseX, int mouseY)
+    private static void renderEntry(GuiGraphics gg, Group g, int mouseX, int mouseY)
     {
         boolean inEntry = inEntryRect(g.xOffset, mouseX, mouseY);
         boolean allMinimized = true;
@@ -274,9 +274,9 @@ public final class Taskbar
         int bg;
         if (allMinimized) bg = inEntry ? 0x90606080 : 0x60303040;
         else              bg = inEntry ? 0x80FFFFFF : 0x40000000;
-        GuiComponent.fill(ps, g.xOffset, 1, g.xOffset + entryWidth(), HEIGHT - 1, bg);
+        gg.fill( g.xOffset, 1, g.xOffset + entryWidth(), HEIGHT - 1, bg);
 
-        g.windows.get(0).renderTaskbarIcon(ps, g.xOffset + iconPad(), iconPad(), iconSize());
+        g.windows.get(0).renderTaskbarIcon(gg, g.xOffset + iconPad(), iconPad(), iconSize());
 
         boolean anyStacked = false;
         for (Window ww : g.windows) if (ww.hasMultipleTabs()) { anyStacked = true; break; }
@@ -285,13 +285,13 @@ public final class Taskbar
             int cx = g.xOffset + entryWidth() / 2;
             int cy = HEIGHT / 2;
 
-            ps.pushPose();
-            ps.translate(0.0, 0.0, 250.0);
-            GuiComponent.fill(ps, cx - 2, cy, cx + 3, cy + 1, 0xFF000000);
-            GuiComponent.fill(ps, cx, cy - 2, cx + 1, cy + 3, 0xFF000000);
-            GuiComponent.fill(ps, cx - 1, cy, cx + 2, cy + 1, 0xFFFFFFFF);
-            GuiComponent.fill(ps, cx, cy - 1, cx + 1, cy + 2, 0xFFFFFFFF);
-            ps.popPose();
+            gg.pose().pushPose();
+            gg.pose().translate(0.0, 0.0, 250.0);
+            gg.fill( cx - 2, cy, cx + 3, cy + 1, 0xFF000000);
+            gg.fill( cx, cy - 2, cx + 1, cy + 3, 0xFF000000);
+            gg.fill( cx - 1, cy, cx + 2, cy + 1, 0xFFFFFFFF);
+            gg.fill( cx, cy - 1, cx + 1, cy + 2, 0xFFFFFFFF);
+            gg.pose().popPose();
         }
 
         if (g.windows.size() > 1)
@@ -304,11 +304,11 @@ public final class Taskbar
             float bx = g.xOffset + entryWidth() - tw - 2;
             float by = HEIGHT - th;
 
-            ps.pushPose();
-            ps.translate(bx, by, 200.0);
-            ps.scale(s, s, 1.0f);
-            font.drawShadow(ps, n, 0, 0, 0xFFFFFF55);
-            ps.popPose();
+            gg.pose().pushPose();
+            gg.pose().translate(bx, by, 200.0);
+            gg.pose().scale(s, s, 1.0f);
+            gg.drawString(font, n, 0, 0, 0xFFFFFF55, true);
+            gg.pose().popPose();
         }
 
         if (inEntry && g.windows.size() == 1)
@@ -318,18 +318,18 @@ public final class Taskbar
             int bs = xBtnSize();
             boolean xHover = mouseX >= xx && mouseX < xx + bs
                           && mouseY >= xy && mouseY < xy + bs;
-            WindowIcons.draw(ps, WindowIcons.CLOSE, xx, xy, bs, bs, xHover);
+            WindowIcons.draw(gg, WindowIcons.CLOSE, xx, xy, bs, bs, xHover);
         }
     }
 
-    private static void renderDropdown(PoseStack ps, Group g, int mouseX, int mouseY)
+    private static void renderDropdown(GuiGraphics gg, Group g, int mouseX, int mouseY)
     {
         int dx = dropdownX(g);
         int dy = dropdownY();
         int dh = dropdownH(g);
 
-        GuiComponent.fill(ps, dx - 1, dy - 1, dx + dropdownWidth() + 1, dy + dh + 1, 0xFF606060);
-        GuiComponent.fill(ps, dx, dy, dx + dropdownWidth(), dy + dh, 0xF0181818);
+        gg.fill( dx - 1, dy - 1, dx + dropdownWidth() + 1, dy + dh + 1, 0xFF606060);
+        gg.fill( dx, dy, dx + dropdownWidth(), dy + dh, 0xF0181818);
 
         int hovered = rowIndexAt(g, mouseX, mouseY);
         hoveredRowInOpenGroup = hovered;
@@ -343,9 +343,9 @@ public final class Taskbar
             Window w = g.windows.get(i);
             int rowY = dy + dropdownPad() + i * dropdownRowH();
             boolean hov = (i == hovered);
-            if (hov) GuiComponent.fill(ps, dx, rowY, dx + dropdownWidth(), rowY + dropdownRowH(), 0xFF3F5F8F);
+            if (hov) gg.fill( dx, rowY, dx + dropdownWidth(), rowY + dropdownRowH(), 0xFF3F5F8F);
 
-            w.renderTaskbarIcon(ps, dx + iconPd, rowY + iconPd, iconSz);
+            w.renderTaskbarIcon(gg, dx + iconPd, rowY + iconPd, iconSz);
 
             String label = windowLabel(w);
             int textX = dx + iconPd + iconSz + Math.max(3, Math.round(3 * ts));
@@ -354,11 +354,11 @@ public final class Taskbar
             label = truncate(font, label, (int) Math.floor(maxLabelW));
             int color = w.isMinimized() ? 0xFFA0A0A0 : 0xFFFFFFFF;
             float labelY = rowY + (dropdownRowH() - font.lineHeight * ts) / 2f;
-            ps.pushPose();
-            ps.translate(textX, labelY, 0.0);
-            ps.scale(ts, ts, 1.0f);
-            font.draw(ps, label, 0, 0, color);
-            ps.popPose();
+            gg.pose().pushPose();
+            gg.pose().translate(textX, labelY, 0.0);
+            gg.pose().scale(ts, ts, 1.0f);
+            gg.drawString(font, label, 0, 0, color, false);
+            gg.pose().popPose();
 
             int bs = xBtnSize();
             int xx = dx + dropdownWidth() - bs - Math.max(2, Math.round(3 * ts));
@@ -366,12 +366,12 @@ public final class Taskbar
             boolean xHover = hov
                 && mouseX >= xx && mouseX < xx + bs
                 && mouseY >= xy && mouseY < xy + bs;
-            WindowIcons.draw(ps, WindowIcons.CLOSE, xx, xy, bs, bs, xHover);
+            WindowIcons.draw(gg, WindowIcons.CLOSE, xx, xy, bs, bs, xHover);
         }
 
         if (hovered >= 0 && hovered < g.windows.size())
         {
-            renderPreview(ps, g, hovered);
+            renderPreview(gg, g, hovered);
         }
     }
 
@@ -408,7 +408,7 @@ public final class Taskbar
         return sb.toString();
     }
 
-    private static void renderPreview(PoseStack ps, Group g, int rowIndex)
+    private static void renderPreview(GuiGraphics gg, Group g, int rowIndex)
     {
         Window w = g.windows.get(rowIndex);
         AbstractContainerScreen<?> child = w.getChild();
@@ -439,8 +439,8 @@ public final class Taskbar
         if (py + actualH > screenH - 2) py = screenH - 2 - actualH;
         if (py < HEIGHT + 1) py = HEIGHT + 1;
 
-        GuiComponent.fill(ps, px - 1, py - 1, px + actualW + 1, py + actualH + 1, 0xFFAAAAAA);
-        GuiComponent.fill(ps, px, py, px + actualW, py + actualH, 0xFF101010);
+        gg.fill( px - 1, py - 1, px + actualW + 1, py + actualH + 1, 0xFFAAAAAA);
+        gg.fill( px, py, px + actualW, py + actualH, 0xFF101010);
 
         com.mojang.blaze3d.systems.RenderSystem.clear(
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
@@ -455,7 +455,7 @@ public final class Taskbar
         try
         {
 
-            child.render(ps, -1, -1, 0f);
+            child.render(gg, -1, -1, 0f);
         }
         catch (Throwable ignored) {}
         finally
@@ -488,7 +488,7 @@ public final class Taskbar
             && my < HEIGHT + GRIP_HIT_PAD;
     }
 
-    private static void renderGrip(PoseStack ps, int mouseX, int mouseY)
+    private static void renderGrip(GuiGraphics gg, int mouseX, int mouseY)
     {
         int gx = gripX();
         int gy = gripY();
@@ -500,7 +500,7 @@ public final class Taskbar
         for (int i = 0; i < dotCount; i++)
         {
             int dx = startX + i * (GRIP_DOT + GRIP_DOT_GAP);
-            GuiComponent.fill(ps, dx, gy, dx + GRIP_DOT, gy + GRIP_DOT, color);
+            gg.fill( dx, gy, dx + GRIP_DOT, gy + GRIP_DOT, color);
         }
     }
 
@@ -531,16 +531,16 @@ public final class Taskbar
         return my >= 0 && my < HEIGHT && mx >= ax && mx < ax + OVF_ARROW_W;
     }
 
-    private static void renderRightChrome(PoseStack ps, int mouseX, int mouseY, int screenW)
+    private static void renderRightChrome(GuiGraphics gg, int mouseX, int mouseY, int screenW)
     {
         Font font = Minecraft.getInstance().font;
         if (overflowing)
         {
-            renderArrowButton(ps, leftArrowX(),  "<", mouseX, mouseY, scrollIndex > 0, font);
-            renderArrowButton(ps, rightArrowX(), ">", mouseX, mouseY,
+            renderArrowButton(gg, leftArrowX(),  "<", mouseX, mouseY, scrollIndex > 0, font);
+            renderArrowButton(gg, rightArrowX(), ">", mouseX, mouseY,
                               scrollIndex < lastGroups.size() - visibleCountForLayout(screenW), font);
         }
-        renderGearButton(ps, gearX(), mouseX, mouseY);
+        renderGearButton(gg, gearX(), mouseX, mouseY);
     }
 
     private static int visibleCountForLayout(int screenW)
@@ -554,28 +554,26 @@ public final class Taskbar
         return Math.min(lastGroups.size(), fit);
     }
 
-    private static void renderArrowButton(PoseStack ps, int x, String glyph,
+    private static void renderArrowButton(GuiGraphics gg, int x, String glyph,
                                           int mouseX, int mouseY, boolean enabled, Font font)
     {
         boolean hot = enabled && mouseX >= x && mouseX < x + OVF_ARROW_W
                               && mouseY >= 0 && mouseY < HEIGHT;
-        GuiComponent.fill(ps, x, 1, x + OVF_ARROW_W, HEIGHT - 1,
+        gg.fill( x, 1, x + OVF_ARROW_W, HEIGHT - 1,
             hot ? 0xFF505060 : 0xFF252530);
         int color = enabled ? 0xFFFFFFFF : 0xFF606068;
-        font.drawShadow(ps, glyph,
-            x + (OVF_ARROW_W - font.width(glyph)) / 2f,
-            (HEIGHT - font.lineHeight) / 2f, color);
+        gg.drawString(font, glyph, (int) (x + (OVF_ARROW_W - font.width(glyph)) / 2f), (int) ((HEIGHT - font.lineHeight) / 2f), color, true);
     }
 
-    private static void renderGearButton(PoseStack ps, int x, int mouseX, int mouseY)
+    private static void renderGearButton(GuiGraphics gg, int x, int mouseX, int mouseY)
     {
         boolean hot = hitGear(mouseX, mouseY);
         int bg = hot ? 0x80FFFFFF : 0x40000000;
-        GuiComponent.fill(ps, x, 1, x + gearW(), HEIGHT - 1, bg);
+        gg.fill( x, 1, x + gearW(), HEIGHT - 1, bg);
         int iconSize = Math.max(8, Math.min(HEIGHT - 4, gearW() - 4));
         int ix = x + (gearW() - iconSize) / 2;
         int iy = (HEIGHT - iconSize) / 2;
-        WindowIcons.drawGear(ps, ix, iy, iconSize, hot);
+        WindowIcons.drawGear(gg, ix, iy, iconSize, hot);
     }
 
     private static int hiddenHandleX()
@@ -595,15 +593,15 @@ public final class Taskbar
             && my < hy + HIDDEN_HANDLE_H + HIDDEN_HANDLE_HIT_PAD;
     }
 
-    private static void renderHiddenHandle(PoseStack ps, int mouseX, int mouseY)
+    private static void renderHiddenHandle(GuiGraphics gg, int mouseX, int mouseY)
     {
         int hx = hiddenHandleX();
         int hy = hiddenHandleY();
         boolean hot = resizing || hitHiddenHandle(mouseX, mouseY);
 
-        GuiComponent.fill(ps, hx, hy, hx + HIDDEN_HANDLE_W, hy + HIDDEN_HANDLE_H,
+        gg.fill( hx, hy, hx + HIDDEN_HANDLE_W, hy + HIDDEN_HANDLE_H,
             hot ? 0xD0606060 : 0xB0303030);
-        GuiComponent.fill(ps, hx, hy + HIDDEN_HANDLE_H,
+        gg.fill( hx, hy + HIDDEN_HANDLE_H,
             hx + HIDDEN_HANDLE_W, hy + HIDDEN_HANDLE_H + 1, 0xFF707070);
 
         int color = hot ? 0xFFFFFFFF : 0xFFA0A0A0;
@@ -614,7 +612,7 @@ public final class Taskbar
         for (int i = 0; i < dotCount; i++)
         {
             int dx = startX + i * (GRIP_DOT + GRIP_DOT_GAP);
-            GuiComponent.fill(ps, dx, dotY, dx + GRIP_DOT, dotY + GRIP_DOT, color);
+            gg.fill( dx, dotY, dx + GRIP_DOT, dotY + GRIP_DOT, color);
         }
     }
 
@@ -772,7 +770,7 @@ public final class Taskbar
         return true;
     }
 
-    public static void renderTooltip(PoseStack ps, int mouseX, int mouseY)
+    public static void renderTooltip(GuiGraphics gg, int mouseX, int mouseY)
     {
         if (mouseY >= HEIGHT) return;
         for (Group g : lastGroups)
@@ -784,8 +782,8 @@ public final class Taskbar
             int width = mc.font.width(text) + 6;
             int boxX = mouseX + 8;
             int boxY = mouseY + 8;
-            GuiComponent.fill(ps, boxX, boxY, boxX + width, boxY + 12, 0xE0000000);
-            mc.font.draw(ps, text, boxX + 3, boxY + 2, 0xFFFFFFFF);
+            gg.fill( boxX, boxY, boxX + width, boxY + 12, 0xE0000000);
+            gg.drawString(mc.font, text, boxX + 3, boxY + 2, 0xFFFFFFFF, false);
             return;
         }
     }

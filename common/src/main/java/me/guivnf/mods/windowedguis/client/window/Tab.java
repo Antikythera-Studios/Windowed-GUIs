@@ -49,6 +49,43 @@ public final class Tab
 
     }
 
+    private String lastDetached;
+
+    private int windowedguis$extentLimit()
+    {
+        return Math.max(64, Math.max(naturalW, naturalH));
+    }
+
+    private boolean windowedguis$withinReach(int rx, int ry, int rw, int rh)
+    {
+        if (rw <= 0 || rh <= 0) return false;
+        int limit = windowedguis$extentLimit();
+        if (rx + rw < -limit || rx > naturalW + limit) return false;
+        if (ry + rh < -limit || ry > naturalH + limit) return false;
+        return true;
+    }
+
+    private void windowedguis$accumulate(int[] e, int rx, int ry, int rw, int rh)
+    {
+        int limit = windowedguis$extentLimit();
+        if (rx < 0) e[0] = Math.max(e[0], Math.min(limit, -rx));
+        int rightOver = rx + rw - naturalW;
+        if (rightOver > 0) e[1] = Math.max(e[1], Math.min(limit, rightOver));
+        if (ry < 0) e[2] = Math.max(e[2], Math.min(limit, -ry));
+        int bottomOver = ry + rh - naturalH;
+        if (bottomOver > 0) e[3] = Math.max(e[3], Math.min(limit, bottomOver));
+    }
+
+    private void windowedguis$noteDetached(String what, int rx, int ry, int rw, int rh)
+    {
+        String key = what + "@" + rx + "," + ry + "," + rw + "," + rh;
+        if (key.equals(lastDetached)) return;
+        lastDetached = key;
+        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
+            "[WG] {} ignored for {} bounds {} outside {}x{}",
+            what, child.getClass().getName(), key, naturalW, naturalH);
+    }
+
     public void recomputeExtents()
     {
         int[] e = {0, 0, 0, 0};
@@ -59,14 +96,12 @@ public final class Tab
         {
             for (net.minecraft.world.inventory.Slot slot : menu.slots)
             {
-                int sx = slot.x;
-                int sy = slot.y;
-                if (sx < 0) e[0] = Math.max(e[0], -sx);
-                int rightOver = sx + 18 - naturalW;
-                if (rightOver > 0) e[1] = Math.max(e[1], rightOver);
-                if (sy < 0) e[2] = Math.max(e[2], -sy);
-                int bottomOver = sy + 18 - naturalH;
-                if (bottomOver > 0) e[3] = Math.max(e[3], bottomOver);
+                if (!windowedguis$withinReach(slot.x, slot.y, 18, 18))
+                {
+                    windowedguis$noteDetached("slot", slot.x, slot.y, 18, 18);
+                    continue;
+                }
+                windowedguis$accumulate(e, slot.x, slot.y, 18, 18);
             }
         }
 
@@ -99,15 +134,22 @@ public final class Tab
                 int ry = r.getY() - topPos;
                 int rw = r.getWidth();
                 int rh = r.getHeight();
-                if (rx < 0) e[0] = Math.max(e[0], -rx);
-                int rightOver = rx + rw - naturalW;
-                if (rightOver > 0) e[1] = Math.max(e[1], rightOver);
-                if (ry < 0) e[2] = Math.max(e[2], -ry);
-                int bottomOver = ry + rh - naturalH;
-                if (bottomOver > 0) e[3] = Math.max(e[3], bottomOver);
+                if (!windowedguis$withinReach(rx, ry, rw, rh))
+                {
+                    windowedguis$noteDetached("panel", rx, ry, rw, rh);
+                    continue;
+                }
+                windowedguis$accumulate(e, rx, ry, rw, rh);
             }
         }
 
+        if (extentLeft != e[0] || extentRight != e[1]
+            || extentTop != e[2] || extentBottom != e[3])
+        {
+            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
+                "[WG] extents for {} now l={} r={} t={} b={} (gui {}x{})",
+                child.getClass().getName(), e[0], e[1], e[2], e[3], naturalW, naturalH);
+        }
         extentLeft = e[0];
         extentRight = e[1];
         extentTop = e[2];
@@ -181,13 +223,14 @@ public final class Tab
             int[] b = windowedguis$readBounds(l);
             if (b != null && b[2] > 0 && b[3] > 0)
             {
-                int wx = b[0], wy = b[1], ww = b[2], wh = b[3];
-                if (wx < 0) e[0] = Math.max(e[0], -wx);
-                int rightOver = wx + ww - naturalW;
-                if (rightOver > 0) e[1] = Math.max(e[1], rightOver);
-                if (wy < 0) e[2] = Math.max(e[2], -wy);
-                int bottomOver = wy + wh - naturalH;
-                if (bottomOver > 0) e[3] = Math.max(e[3], bottomOver);
+                if (windowedguis$withinReach(b[0], b[1], b[2], b[3]))
+                {
+                    windowedguis$accumulate(e, b[0], b[1], b[2], b[3]);
+                }
+                else
+                {
+                    windowedguis$noteDetached(l.getClass().getName(), b[0], b[1], b[2], b[3]);
+                }
             }
             if (l instanceof net.minecraft.client.gui.components.events.ContainerEventHandler ceh
                 && !(l instanceof net.minecraft.client.gui.screens.Screen))
@@ -332,9 +375,13 @@ public final class Tab
 
     private static final net.minecraft.resources.ResourceLocation
         WINDOWEDGUIS_GLINT = new net.minecraft.resources.ResourceLocation(
-            "textures/misc/enchanted_item_glint.png");
+            "textures/misc/enchanted_glint_item.png");
 
-    private boolean windowedguis$renderPlayerFace(com.mojang.blaze3d.vertex.PoseStack ps,
+    private static final int GLINT_TEX = 128;
+    private static final long GLINT_U_PERIOD_MS = 13750L;
+    private static final long GLINT_V_PERIOD_MS = 3750L;
+
+    private boolean windowedguis$renderPlayerFace(net.minecraft.client.gui.GuiGraphics gg,
                                                    int x, int y, int size, boolean glint)
     {
         Minecraft mc = Minecraft.getInstance();
@@ -348,22 +395,18 @@ public final class Tab
         {
             return false;
         }
-        com.mojang.blaze3d.systems.RenderSystem.setShader(
-            net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
         com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, skin);
 
-        net.minecraft.client.gui.GuiComponent.blit(ps, x, y, size, size, 8f, 8f, 8, 8, 64, 64);
+        gg.blit(skin, x, y, size, size, 8f, 8f, 8, 8, 64, 64);
 
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        net.minecraft.client.gui.GuiComponent.blit(ps, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
+        gg.blit(skin, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 
         if (glint)
         {
 
-            com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, WINDOWEDGUIS_GLINT);
             com.mojang.blaze3d.systems.RenderSystem.enableBlend();
             com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(
                 com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_COLOR,
@@ -371,11 +414,12 @@ public final class Tab
                 com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ZERO,
                 com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
             com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.55f, 0.5f, 0.95f, 1.0f);
-            float scroll = (System.currentTimeMillis() % 3000L) / 3000.0f;
-            float uOff = scroll * 256f;
-            float vOff = scroll * 64f;
-            net.minecraft.client.gui.GuiComponent.blit(
-                ps, x, y, size, size, uOff, vOff, 64, 64, 256, 256);
+            long now = System.currentTimeMillis();
+            float uOff = (now % GLINT_U_PERIOD_MS) / (float) GLINT_U_PERIOD_MS * GLINT_TEX;
+            float vOff = (now % GLINT_V_PERIOD_MS) / (float) GLINT_V_PERIOD_MS * GLINT_TEX;
+            int window = Math.max(8, Math.min(GLINT_TEX, size * 2));
+            gg.blit(WINDOWEDGUIS_GLINT,
+                x, y, size, size, uOff, vOff, window, window, GLINT_TEX, GLINT_TEX);
             com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
             com.mojang.blaze3d.systems.RenderSystem.disableBlend();
@@ -383,16 +427,16 @@ public final class Tab
         return true;
     }
 
-    public void renderIcon(com.mojang.blaze3d.vertex.PoseStack ps, int x, int y, int size)
+    public void renderIcon(net.minecraft.client.gui.GuiGraphics gg, int x, int y, int size)
     {
 
         if (child instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
         {
-            if (windowedguis$renderPlayerFace(ps, x, y, size, true)) return;
+            if (windowedguis$renderPlayerFace(gg, x, y, size, true)) return;
         }
         else if (child instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
         {
-            if (windowedguis$renderPlayerFace(ps, x, y, size, false)) return;
+            if (windowedguis$renderPlayerFace(gg, x, y, size, false)) return;
         }
 
         net.minecraft.world.entity.LivingEntity le = windowedguis$resolveLivingEntity();
@@ -403,14 +447,14 @@ public final class Tab
             int anchorX = x + size / 2;
             int anchorY = y + size - Math.max(1, size / 16);
             if (me.guivnf.mods.windowedguis.compat.IconRenderCompat
-                    .renderEntity(ps, anchorX, anchorY, modelScale, le)) return;
+                    .renderEntity(gg, anchorX, anchorY, modelScale, le)) return;
         }
         ItemStack icon = taskbarIcon();
         if (icon.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (size == 16)
         {
-            me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(ps, icon, x, y);
+            me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(gg, icon, x, y);
             return;
         }
         float scale = size / 16.0f;
@@ -420,7 +464,7 @@ public final class Tab
         mv.translate(x, y, 0.0);
         mv.scale(scale, scale, 1.0f);
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
-        me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(ps, icon, 0, 0);
+        me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(gg, icon, 0, 0);
         mv.popPose();
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
     }

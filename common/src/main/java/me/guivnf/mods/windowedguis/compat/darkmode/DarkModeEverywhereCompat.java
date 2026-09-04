@@ -1,8 +1,8 @@
 package me.guivnf.mods.windowedguis.compat.darkmode;
 
+import net.minecraft.client.gui.GuiGraphics;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -73,7 +73,7 @@ public final class DarkModeEverywhereCompat
         if (found) capturedChild = child;
     }
 
-    public static void renderGlobal(PoseStack ps, int mouseX, int mouseY, float partial)
+    public static void renderGlobal(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         if (global == null) return;
         int realScreenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
@@ -94,7 +94,7 @@ public final class DarkModeEverywhereCompat
             McCompat.setWidgetX(global, storedX);
             McCompat.setWidgetY(global, realScreenH - storedDistFromBottom);
             global.visible = true;
-            global.render(ps, mouseX, mouseY, partial);
+            global.render(gg, mouseX, mouseY, partial);
         }
         catch (Throwable t)
         {

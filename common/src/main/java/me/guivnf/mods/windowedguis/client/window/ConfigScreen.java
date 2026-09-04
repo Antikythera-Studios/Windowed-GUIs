@@ -1,8 +1,8 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import net.minecraft.client.gui.GuiGraphics;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.config.WindowedGuisServerConfig;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -216,30 +216,30 @@ public class ConfigScreen extends Screen
     }
 
     @Override
-    public void render(PoseStack ps, int mouseX, int mouseY, float partial)
+    public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         layoutRows();
-        renderBackground(ps);
-        super.render(ps, mouseX, mouseY, partial);
-        drawCenteredString(ps, font, title, width / 2, 12, 0xFFFFFFFF);
-        renderScrollbar(ps);
+        renderBackground(gg);
+        super.render(gg, mouseX, mouseY, partial);
+        gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
+        renderScrollbar(gg);
     }
 
-    private void renderScrollbar(PoseStack ps)
+    private void renderScrollbar(GuiGraphics gg)
     {
         if (maxScrollRow <= 0) return;
         int sx = scrollbarX();
         int trackTop = VIEWPORT_TOP;
         int trackBottom = viewportBottom;
         int trackH = Math.max(1, trackBottom - trackTop);
-        fill(ps, sx, trackTop, sx + 6, trackBottom, 0x66000000);
+        gg.fill( sx, trackTop, sx + 6, trackBottom, 0x66000000);
 
         int total = scrollRows.size();
         int thumbH = Math.max(12, (int) ((long) trackH * visibleRows / total));
         int travel = trackH - thumbH;
         int thumbY = trackTop + (maxScrollRow == 0 ? 0 : (int) ((long) travel * scrollRow / maxScrollRow));
-        fill(ps, sx, thumbY, sx + 6, thumbY + thumbH, 0xFFAAAAAA);
-        fill(ps, sx, thumbY, sx + 6, thumbY + 1, 0xFFFFFFFF);
+        gg.fill( sx, thumbY, sx + 6, thumbY + thumbH, 0xFFAAAAAA);
+        gg.fill( sx, thumbY, sx + 6, thumbY + 1, 0xFFFFFFFF);
     }
 
     private static Button boolButton(int x, int y, int w, int h, String label,

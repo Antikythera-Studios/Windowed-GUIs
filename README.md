@@ -32,7 +32,7 @@ Windowed GUIs ships with dedicated compatibility for several popular mods:
 It aims to work with as many container-based mods as possible. If you find a GUI that misbehaves, please open an issue.
 
 ## Requirements:
-Minecraft 1.19.3 - 1.19.4 (single jar covers both)
+Minecraft 1.20.1
 
 Forge:
 * Architectury API

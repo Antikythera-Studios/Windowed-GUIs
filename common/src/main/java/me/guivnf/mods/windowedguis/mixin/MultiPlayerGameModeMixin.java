@@ -29,7 +29,7 @@ public abstract class MultiPlayerGameModeMixin
         if (hit == null) return;
         net.minecraft.core.BlockPos clicked = hit.getBlockPos();
 
-        Level level = player == null ? null : player.level;
+        Level level = player == null ? null : player.level();
         ItemStack held = player == null ? null : player.getItemInHand(hand);
         if (level != null && held != null && !held.isEmpty()
             && held.getItem() instanceof net.minecraft.world.item.BlockItem)
@@ -40,7 +40,7 @@ public abstract class MultiPlayerGameModeMixin
             boolean hasBE = st.hasBlockEntity();
             if (!hasMenu && !hasBE)
             {
-                net.minecraft.core.BlockPos placedAt = st.getMaterial().isReplaceable()
+                net.minecraft.core.BlockPos placedAt = st.canBeReplaced()
                     ? clicked
                     : clicked.relative(hit.getDirection());
                 WindowManager.captureInteractionPos(placedAt);

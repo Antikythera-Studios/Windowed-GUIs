@@ -1,8 +1,8 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -136,7 +136,7 @@ public class DesktopScreen extends Screen
     }
 
     @Override
-    public void render(PoseStack ps, int mouseX, int mouseY, float partial)
+    public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
 
         boolean parkCursor = isOverOwnArea(mouseX, mouseY);
@@ -154,7 +154,7 @@ public class DesktopScreen extends Screen
         try
         {
             me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge
-                .fireBackgroundDrawn(this, ps);
+                .fireBackgroundDrawn(this, gg);
         }
         finally
         {
@@ -169,15 +169,19 @@ public class DesktopScreen extends Screen
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
             Minecraft.ON_OSX);
 
-        me.guivnf.mods.windowedguis.compat.ftblib.FtbLibSidebarCompat
-            .renderGlobal(ps, mouseX, mouseY, partial);
-
-        me.guivnf.mods.windowedguis.compat.darkmode.DarkModeEverywhereCompat
-            .renderGlobal(ps, mouseX, mouseY, partial);
-
         boolean taskbarCovers = Taskbar.wantsMouseAt(mouseX, mouseY);
         Window hovered = taskbarCovers ? null : topAt(mouseX, mouseY);
         boolean mouseInEmptyDesktop = !taskbarCovers && hovered == null;
+
+        int overlayMx = mouseInEmptyDesktop ? mouseX : Integer.MIN_VALUE / 2;
+        int overlayMy = mouseInEmptyDesktop ? mouseY : Integer.MIN_VALUE / 2;
+
+        me.guivnf.mods.windowedguis.compat.ftblib.FtbLibSidebarCompat
+            .renderGlobal(gg, overlayMx, overlayMy, partial);
+
+        me.guivnf.mods.windowedguis.compat.darkmode.DarkModeEverywhereCompat
+            .renderGlobal(gg, overlayMx, overlayMy, partial);
+
         for (int i = 0; i < windows.size(); i++)
         {
             if (i > 0)
@@ -193,27 +197,27 @@ public class DesktopScreen extends Screen
             boolean canSeeMouse = mouseInEmptyDesktop || w == hovered || isInventory;
             int mx = canSeeMouse ? mouseX : Integer.MIN_VALUE / 2;
             int my = canSeeMouse ? mouseY : Integer.MIN_VALUE / 2;
-            w.render(ps, mx, my, partial);
+            w.render(gg, mx, my, partial);
         }
 
         com.mojang.blaze3d.systems.RenderSystem.clear(
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
             net.minecraft.client.Minecraft.ON_OSX);
-        Taskbar.render(ps, mouseX, mouseY, partial);
+        Taskbar.render(gg, mouseX, mouseY, partial);
 
         com.mojang.blaze3d.systems.RenderSystem.clear(
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
             net.minecraft.client.Minecraft.ON_OSX);
         if (Taskbar.wantsMouseAt(mouseX, mouseY))
         {
-            Taskbar.renderTooltip(ps, mouseX, mouseY);
+            Taskbar.renderTooltip(gg, mouseX, mouseY);
         }
         else if (hovered != null)
         {
             WindowManager.beginFinalTooltipPass();
             try
             {
-                hovered.renderTooltipOnly(ps, mouseX, mouseY);
+                hovered.renderTooltipOnly(gg, mouseX, mouseY);
             }
             finally
             {

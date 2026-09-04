@@ -10,7 +10,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -22,18 +21,21 @@ import java.util.OptionalInt;
 public abstract class ServerPlayerMixin
 {
 
-    @Redirect(method = "openMenu",
-              at = @At(value = "INVOKE",
-                       target = "Lnet/minecraft/server/level/ServerPlayer;closeContainer()V"))
-    private void windowedguis$skipCloseOnOpen(ServerPlayer self)
-    {
+    @org.spongepowered.asm.mixin.Unique
+    private boolean windowedguis$suppressNextClose;
 
+    @Inject(method = "openMenu", at = @At("HEAD"))
+    private void windowedguis$beginOpenMenu(MenuProvider provider,
+                                             CallbackInfoReturnable<OptionalInt> cir)
+    {
+        windowedguis$suppressNextClose = true;
     }
 
     @Inject(method = "openMenu", at = @At("RETURN"))
     private void windowedguis$trackNewMenu(MenuProvider provider,
                                             CallbackInfoReturnable<OptionalInt> cir)
     {
+        windowedguis$suppressNextClose = false;
         try
         {
             ServerPlayer self = (ServerPlayer) (Object) this;
@@ -119,6 +121,12 @@ public abstract class ServerPlayerMixin
     @Inject(method = "closeContainer", at = @At("HEAD"), cancellable = true)
     private void windowedguis$onCloseContainer(CallbackInfo ci)
     {
+        if (windowedguis$suppressNextClose)
+        {
+            windowedguis$suppressNextClose = false;
+            ci.cancel();
+            return;
+        }
         me.guivnf.mods.windowedguis.server.BroadcastGuard.closeRequestedDuringBroadcast = true;
         if (me.guivnf.mods.windowedguis.server.BroadcastGuard.inTrackedBroadcastLoop)
         {

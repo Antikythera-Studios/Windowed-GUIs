@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -331,9 +331,9 @@ public class Window
         return activeTab().taskbarIcon();
     }
 
-    public void renderTaskbarIcon(com.mojang.blaze3d.vertex.PoseStack ps, int x, int y, int size)
+    public void renderTaskbarIcon(net.minecraft.client.gui.GuiGraphics gg, int x, int y, int size)
     {
-        activeTab().renderIcon(ps, x, y, size);
+        activeTab().renderIcon(gg, x, y, size);
     }
 
     public boolean hitCloseBtn(double mx, double my)
@@ -665,7 +665,7 @@ public class Window
         return closed;
     }
 
-    public void render(PoseStack ps, int mouseX, int mouseY, float partial)
+    public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         if (!initialized || closed) return;
 
@@ -677,7 +677,7 @@ public class Window
 
         if (highlightAsTarget)
         {
-            GuiComponent.fill(ps,
+            gg.fill(
                 x - extraHitLeft() - 2, y - extraHitTop() - 2,
                 x + outerWidth() + extraHitRight() + 2, y + outerHeight() + extraHitBottom() + 2,
                 0x6033CCFF);
@@ -685,7 +685,7 @@ public class Window
 
         if (hasMultipleTabs())
         {
-            renderTabStrip(ps, mouseX, mouseY);
+            renderTabStrip(gg, mouseX, mouseY);
         }
 
         PoseStack modelView = RenderSystem.getModelViewStack();
@@ -708,7 +708,7 @@ public class Window
         try
         {
 
-            getChild().render(ps, cmx, cmy, partial);
+            getChild().render(gg, cmx, cmy, partial);
         }
         finally
         {
@@ -716,6 +716,7 @@ public class Window
             me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat.afterChildRender(trashTok);
             WindowManager.endRender();
             if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            gg.flush();
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
         }
@@ -731,15 +732,15 @@ public class Window
             }
         }
 
-        renderChromeNub(ps, mouseX, mouseY);
+        renderChromeNub(gg, mouseX, mouseY);
 
         if (optionsMenuOpen)
         {
-            renderOptionsMenu(ps, mouseX, mouseY);
+            renderOptionsMenu(gg, mouseX, mouseY);
         }
     }
 
-    private void renderChromeNub(PoseStack ps, int mouseX, int mouseY)
+    private void renderChromeNub(GuiGraphics gg, int mouseX, int mouseY)
     {
         int nx = nNubX();
         int ny = nNubY();
@@ -759,13 +760,10 @@ public class Window
 
         if (!me.guivnf.mods.windowedguis.config.WindowedGuisConfig.transparentChromeBg)
         {
-            com.mojang.blaze3d.systems.RenderSystem.setShader(
-                net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
             com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, WindowIcons.CHROME_NUB);
             com.mojang.blaze3d.systems.RenderSystem.enableBlend();
             float v = merge ? WindowIcons.CHROME_NUB_MERGED_V : WindowIcons.CHROME_NUB_FLOATING_V;
-            GuiComponent.blit(ps, nx, ny, nw, nh,
+            gg.blit(WindowIcons.CHROME_NUB, nx, ny, nw, nh,
                 0f, v,
                 WindowIcons.CHROME_NUB_W, WindowIcons.CHROME_NUB_H,
                 WindowIcons.CHROME_NUB_TEX_W, WindowIcons.CHROME_NUB_TEX_H);
@@ -774,17 +772,17 @@ public class Window
 
         if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showOptionsBtn)
         {
-            WindowIcons.draw(ps, WindowIcons.OPTIONS,
+            WindowIcons.draw(gg, WindowIcons.OPTIONS,
                 nOptionsBtnX(), nOptionsBtnY(), BTN, BTN, optionsHover);
         }
         if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showMinimizeBtn)
         {
-            WindowIcons.draw(ps, WindowIcons.MINIMIZE,
+            WindowIcons.draw(gg, WindowIcons.MINIMIZE,
                 nMinBtnX(), nMinBtnY(), BTN, BTN, minHover);
         }
         if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showCloseBtn)
         {
-            WindowIcons.draw(ps, WindowIcons.CLOSE,
+            WindowIcons.draw(gg, WindowIcons.CLOSE,
                 nCloseBtnX(), nCloseBtnY(), BTN, BTN, closeHover);
         }
 
@@ -792,47 +790,46 @@ public class Window
         RenderSystem.applyModelViewMatrix();
     }
 
-    private void renderOptionsMenu(PoseStack ps, int mouseX, int mouseY)
+    private void renderOptionsMenu(GuiGraphics gg, int mouseX, int mouseY)
     {
 
-        ps.pushPose();
-        ps.translate(0.0, 0.0, 400.0);
+        gg.pose().pushPose();
+        gg.pose().translate(0.0, 0.0, 400.0);
         try
         {
-            windowedguis$renderOptionsMenuBody(ps, mouseX, mouseY);
+            windowedguis$renderOptionsMenuBody(gg, mouseX, mouseY);
         }
         finally
         {
-            ps.popPose();
+            gg.pose().popPose();
         }
     }
 
-    private void windowedguis$renderOptionsMenuBody(PoseStack ps, int mouseX, int mouseY)
+    private void windowedguis$renderOptionsMenuBody(GuiGraphics gg, int mouseX, int mouseY)
     {
         int dx = ddX(), dy = ddY();
 
-        GuiComponent.fill(ps, dx, dy, dx + DD_W, dy + ddH(), 0xE8202028);
-        GuiComponent.fill(ps, dx, dy, dx + DD_W, dy + 1, 0xFF707080);
+        gg.fill( dx, dy, dx + DD_W, dy + ddH(), 0xE8202028);
+        gg.fill( dx, dy, dx + DD_W, dy + 1, 0xFF707080);
 
         Font font = Minecraft.getInstance().font;
 
         int sry = dy + DD_PAD;
-        font.draw(ps, "Size", dx + DD_PAD, sry + 3, 0xFFCCCCCC);
+        gg.drawString(font, "Size", dx + DD_PAD, sry + 3, 0xFFCCCCCC, false);
         int tx = ddSliderX();
         int tw = ddSliderW();
         int ty = ddSliderY();
-        GuiComponent.fill(ps, tx, ty, tx + tw, ty + 2, 0xFF555560);
+        gg.fill( tx, ty, tx + tw, ty + 2, 0xFF555560);
 
         int midX = tx + (tw - 1) / 2;
-        GuiComponent.fill(ps, midX, ty - 2, midX + 1, ty + 4, 0xFF888896);
+        gg.fill( midX, ty - 2, midX + 1, ty + 4, 0xFF888896);
         float t = scaleToSliderT(scale);
         int thumbX = tx + Math.round(t * (tw - 4));
         boolean sliderHover = hitDDSlider(mouseX, mouseY) || sliderDragging;
         int thumbColor = sliderHover ? 0xFFFFFFFF : 0xFFE0E0E8;
-        GuiComponent.fill(ps, thumbX, ty - 2, thumbX + 4, ty + 5, thumbColor);
+        gg.fill( thumbX, ty - 2, thumbX + 4, ty + 5, thumbColor);
         String vs = String.format("%.1fx", scale);
-        font.draw(ps, vs,
-            dx + DD_W - DD_PAD - font.width(vs), sry + 3, 0xFFAAAAAA);
+        gg.drawString(font, vs, dx + DD_W - DD_PAD - font.width(vs), sry + 3, 0xFFAAAAAA, false);
 
         int pry = ddPinRowY();
         int piconX = dx + DD_PAD;
@@ -840,41 +837,39 @@ public class Window
         boolean pinHover = hitDDPin(mouseX, mouseY);
         if (pinHover)
         {
-            GuiComponent.fill(ps, dx + DD_PAD - 1, pry, dx + DD_W - DD_PAD + 1, pry + DD_ROW_H, 0x40FFFFFF);
+            gg.fill( dx + DD_PAD - 1, pry, dx + DD_W - DD_PAD + 1, pry + DD_ROW_H, 0x40FFFFFF);
         }
-        WindowIcons.draw(ps, WindowIcons.PIN, piconX, piconY, BTN, BTN, pinHover || pinned);
-        font.draw(ps, pinned ? "Locked" : "Lock",
-            piconX + BTN + 4, piconY + 1, 0xFFCCCCCC);
+        WindowIcons.draw(gg, WindowIcons.PIN, piconX, piconY, BTN, BTN, pinHover || pinned);
+        gg.drawString(font, pinned ? "Locked" : "Lock", piconX + BTN + 4, piconY + 1, 0xFFCCCCCC, false);
 
         int cry = ddClearRowY();
         boolean clearHover = hitDDClear(mouseX, mouseY);
         int clearBg = clearHover ? 0xFF606070 : 0xFF383848;
-        GuiComponent.fill(ps,
+        gg.fill(
             dx + DD_PAD, cry + 1, dx + DD_W - DD_PAD, cry + 11, clearBg);
         String ctxt = "Clear";
         int ctw = font.width(ctxt);
-        font.draw(ps, ctxt,
-            dx + (DD_W - ctw) / 2, cry + 3, 0xFFFFFFFF);
+        gg.drawString(font, ctxt, dx + (DD_W - ctw) / 2, cry + 3, 0xFFFFFFFF, false);
 
         int divY = ddChromeRowY(0) - 2;
-        GuiComponent.fill(ps, dx + DD_PAD, divY, dx + DD_W - DD_PAD, divY + 1, 0xFF45454F);
+        gg.fill( dx + DD_PAD, divY, dx + DD_W - DD_PAD, divY + 1, 0xFF45454F);
 
-        windowedguis$renderChromeRow(ps, font, 0, "Chrome", nubOffX, nubOffY, mouseX, mouseY);
+        windowedguis$renderChromeRow(gg, font, 0, "Chrome", nubOffX, nubOffY, mouseX, mouseY);
 
-        windowedguis$renderTabColorRow(ps, mouseX, mouseY);
+        windowedguis$renderTabColorRow(gg, mouseX, mouseY);
 
         if (hasTrashRow())
         {
-            windowedguis$renderTrashRow(ps, font, mouseX, mouseY);
+            windowedguis$renderTrashRow(gg, font, mouseX, mouseY);
         }
     }
 
-    private void windowedguis$renderTrashRow(PoseStack ps, Font font, int mouseX, int mouseY)
+    private void windowedguis$renderTrashRow(GuiGraphics gg, Font font, int mouseX, int mouseY)
     {
         int dx = ddX();
         int rowY = ddTrashRowY();
         int textY = rowY + (DD_ROW_H - 8) / 2 + 1;
-        font.draw(ps, "Trash", dx + DD_PAD, textY, 0xFFCCCCCC);
+        gg.drawString(font, "Trash", dx + DD_PAD, textY, 0xFFCCCCCC, false);
 
         int[] off = me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
             .readSlotOffset();
@@ -891,17 +886,15 @@ public class Window
             int ax = ddTrashArrowX(a);
             int ay = rowY + (DD_ROW_H - CHROME_ARROW_H) / 2;
             int bg = (a == hovered) ? 0xFF606070 : 0xFF383848;
-            GuiComponent.fill(ps, ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, bg);
-            WindowIcons.drawCoordArrow(ps, arrows[a], ax, ay, a == hovered);
+            gg.fill( ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, bg);
+            WindowIcons.drawCoordArrow(gg, arrows[a], ax, ay, a == hovered);
         }
 
         String summary = off == null ? "(no inv)" : ("(" + ox + "," + oy + ")");
-        font.draw(ps, summary,
-            ddTrashArrowX(4) + 2, textY,
-            off == null ? 0xFF666666 : 0xFFAAAAAA);
+        gg.drawString(font, summary, ddTrashArrowX(4) + 2, textY, off == null ? 0xFF666666 : 0xFFAAAAAA, false);
     }
 
-    private void windowedguis$renderTabColorRow(PoseStack ps, int mouseX, int mouseY)
+    private void windowedguis$renderTabColorRow(GuiGraphics gg, int mouseX, int mouseY)
     {
         int rowY = ddTabColorRowY();
         int swatchTop = rowY + (DD_ROW_H - SWATCH_H) / 2;
@@ -919,9 +912,9 @@ public class Window
 
             int borderColor = selected ? 0xFFFFE040
                 : (i == hovered ? 0xFFFFFFFF : 0xFF000000);
-            GuiComponent.fill(ps, sx, sy, sx + SWATCH_W, sy + SWATCH_H, borderColor);
+            gg.fill( sx, sy, sx + SWATCH_W, sy + SWATCH_H, borderColor);
 
-            GuiComponent.fill(ps, sx + 1, sy + 1, sx + SWATCH_W - 1, sy + SWATCH_H - 1, color);
+            gg.fill( sx + 1, sy + 1, sx + SWATCH_W - 1, sy + SWATCH_H - 1, color);
 
             if (i == 0)
             {
@@ -930,7 +923,7 @@ public class Window
                 int span = Math.min(SWATCH_W, SWATCH_H) - 2;
                 for (int t = 0; t < span; t++)
                 {
-                    GuiComponent.fill(ps,
+                    gg.fill(
                         x0 + t, y0 + (span - 1 - t),
                         x0 + t + 1, y0 + (span - 1 - t) + 1,
                         0xFFCC4040);
@@ -939,7 +932,7 @@ public class Window
         }
     }
 
-    private void windowedguis$renderChromeRow(PoseStack ps, Font font, int rowIdx,
+    private void windowedguis$renderChromeRow(GuiGraphics gg, Font font, int rowIdx,
                                                String label, int offX, int offY,
                                                int mouseX, int mouseY)
     {
@@ -947,7 +940,7 @@ public class Window
         int rowY = ddChromeRowY(rowIdx);
         int textY = rowY + (DD_ROW_H - 8) / 2 + 1;
 
-        font.draw(ps, label, dx + DD_PAD, textY, 0xFFCCCCCC);
+        gg.drawString(font, label, dx + DD_PAD, textY, 0xFFCCCCCC, false);
 
         int hovered = hitDDChromeArrow(mouseX, mouseY, rowIdx);
         WindowIcons.Arrow[] arrows = {
@@ -959,16 +952,15 @@ public class Window
             int ax = ddChromeArrowX(a);
             int ay = rowY + (DD_ROW_H - CHROME_ARROW_H) / 2;
             int bg = (a == hovered) ? 0xFF606070 : 0xFF383848;
-            GuiComponent.fill(ps, ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, bg);
-            WindowIcons.drawCoordArrow(ps, arrows[a], ax, ay, a == hovered);
+            gg.fill( ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, bg);
+            WindowIcons.drawCoordArrow(gg, arrows[a], ax, ay, a == hovered);
         }
 
         String summary = "(" + offX + "," + offY + ")";
-        font.draw(ps, summary,
-            ddChromeArrowX(4) + 2, textY, 0xFFAAAAAA);
+        gg.drawString(font, summary, ddChromeArrowX(4) + 2, textY, 0xFFAAAAAA, false);
     }
 
-    private void renderTabStrip(PoseStack ps, int mouseX, int mouseY)
+    private void renderTabStrip(GuiGraphics gg, int mouseX, int mouseY)
     {
         clampTabScroll();
         Minecraft mc = Minecraft.getInstance();
@@ -991,26 +983,26 @@ public class Window
             boolean active = (i == activeIndex);
             boolean hov = (i == hovered);
 
-            WindowIcons.drawTab(ps, tx, 0, tw, TAB_STRIP_H, true, true,
+            WindowIcons.drawTab(gg, tx, 0, tw, TAB_STRIP_H, true, true,
                 tabs.get(i).tintColor);
             if (hov)
             {
-                GuiComponent.fill(ps, tx, 0, tx + tw, TAB_STRIP_H, 0x30FFFFFF);
+                gg.fill( tx, 0, tx + tw, TAB_STRIP_H, 0x30FFFFFF);
             }
             if (active)
             {
-                GuiComponent.fill(ps, tx, 0, tx + tw, TAB_STRIP_H, 0x40FFFFFF);
-                GuiComponent.fill(ps, tx, TAB_STRIP_H - 1, tx + tw, TAB_STRIP_H, 0xFF707080);
+                gg.fill( tx, 0, tx + tw, TAB_STRIP_H, 0x40FFFFFF);
+                gg.fill( tx, TAB_STRIP_H - 1, tx + tw, TAB_STRIP_H, 0xFF707080);
             }
             int iconBoxSize = TAB_STRIP_H - 2;
             int iconBoxY = (TAB_STRIP_H - iconBoxSize) / 2;
-            tabs.get(i).renderIcon(ps, tx + 2, iconBoxY, iconBoxSize);
+            tabs.get(i).renderIcon(gg, tx + 2, iconBoxY, iconBoxSize);
             if (hov && tabs.size() > 1)
             {
                 int closeSize = 5;
                 int xx = tx + tw - closeSize - 2;
                 int xy = (TAB_STRIP_H - closeSize) / 2;
-                WindowIcons.draw(ps, WindowIcons.CLOSE, xx, xy, closeSize, closeSize, true);
+                WindowIcons.draw(gg, WindowIcons.CLOSE, xx, xy, closeSize, closeSize, true);
             }
         }
 
@@ -1023,21 +1015,17 @@ public class Window
             boolean rightEnabled = tabScrollIndex < tabs.size() - maxVisibleTabs();
             boolean lh = leftHover && leftEnabled;
             boolean rh = rightHover && rightEnabled;
-            GuiComponent.fill(ps, lax, 0, lax + TAB_ARROW_W, TAB_STRIP_H,
+            gg.fill( lax, 0, lax + TAB_ARROW_W, TAB_STRIP_H,
                 lh ? 0xFF505060 : 0xFF252530);
-            GuiComponent.fill(ps, rax, 0, rax + TAB_ARROW_W, TAB_STRIP_H,
+            gg.fill( rax, 0, rax + TAB_ARROW_W, TAB_STRIP_H,
                 rh ? 0xFF505060 : 0xFF252530);
             int leftColor = leftEnabled ? 0xFFFFFFFF : 0xFF606068;
             int rightColor = rightEnabled ? 0xFFFFFFFF : 0xFF606068;
             String lt = "<", rt = ">";
             int textH = 7;
 
-            font.draw(ps, lt,
-                lax + (TAB_ARROW_W - font.width(lt)) / 2f,
-                (TAB_STRIP_H - textH) / 2f, leftColor);
-            font.draw(ps, rt,
-                rax + (TAB_ARROW_W - font.width(rt)) / 2f,
-                (TAB_STRIP_H - textH) / 2f, rightColor);
+            gg.drawString(font, lt, (int) (lax + (TAB_ARROW_W - font.width(lt)) / 2f), (int) ((TAB_STRIP_H - textH) / 2f), leftColor, false);
+            gg.drawString(font, rt, (int) (rax + (TAB_ARROW_W - font.width(rt)) / 2f), (int) ((TAB_STRIP_H - textH) / 2f), rightColor, false);
         }
 
         mv.popPose();
@@ -1411,7 +1399,7 @@ public class Window
         }
     }
 
-    public void renderTooltipOnly(PoseStack ps, int mouseX, int mouseY)
+    public void renderTooltipOnly(GuiGraphics gg, int mouseX, int mouseY)
     {
         if (!initialized || closed) return;
         PoseStack modelView = RenderSystem.getModelViewStack();
@@ -1423,11 +1411,12 @@ public class Window
         int cmy = (int) Math.round((mouseY - contentY()) / scale);
         try
         {
-            ((AbstractContainerScreenAccessor) getChild()).windowedguis$invokeRenderTooltip(ps, cmx, cmy);
+            ((AbstractContainerScreenAccessor) getChild()).windowedguis$invokeRenderTooltip(gg, cmx, cmy);
         }
         catch (Throwable ignored) {}
         finally
         {
+            gg.flush();
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
         }

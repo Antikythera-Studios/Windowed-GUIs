@@ -6,11 +6,10 @@ import net.minecraft.network.chat.Component;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.config.PreviewSnapshot;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
-import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
@@ -132,21 +131,21 @@ public class ScreenBlacklistScreen extends Screen
     }
 
     @Override
-    public void render(PoseStack ps, int mouseX, int mouseY, float partial)
+    public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
-        renderBackground(ps);
-        drawCenteredString(ps, font, title, width / 2, 12, 0xFFFFFFFF);
-        drawCenteredString(ps, font,
+        renderBackground(gg);
+        gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
+        gg.drawCenteredString( font,
             Component.literal(rows.size() + " known screens - toggle to keep windowing off"),
             width / 2, 24, 0xFFAAAAAA);
 
         int listTop = LIST_TOP;
         int listBot = height - LIST_BOT_PAD;
 
-        renderRowsClipped(ps, mouseX, mouseY, listTop, listBot);
+        renderRowsClipped(gg, mouseX, mouseY, listTop, listBot);
 
-        GuiComponent.fill(ps, 0, listTop - 1, width, listTop, 0xFF202028);
-        GuiComponent.fill(ps, 0, listBot, width, listBot + 1, 0xFF202028);
+        gg.fill( 0, listTop - 1, width, listTop, 0xFF202028);
+        gg.fill( 0, listBot, width, listBot + 1, 0xFF202028);
 
         if (maxScrollY > 0)
         {
@@ -156,11 +155,11 @@ public class ScreenBlacklistScreen extends Screen
             int trackH = trackBot - trackTop;
             int thumbH = Math.max(20, trackH * (trackH) / (trackH + maxScrollY));
             int thumbY = trackTop + (trackH - thumbH) * scrollY / maxScrollY;
-            GuiComponent.fill(ps, barX, trackTop, barX + 3, trackBot, 0xFF202028);
-            GuiComponent.fill(ps, barX, thumbY, barX + 3, thumbY + thumbH, 0xFF808088);
+            gg.fill( barX, trackTop, barX + 3, trackBot, 0xFF202028);
+            gg.fill( barX, thumbY, barX + 3, thumbY + thumbH, 0xFF808088);
         }
 
-        super.render(ps, mouseX, mouseY, partial);
+        super.render(gg, mouseX, mouseY, partial);
 
         if (mouseY >= listTop && mouseY < listBot)
         {
@@ -168,59 +167,59 @@ public class ScreenBlacklistScreen extends Screen
             if (idx >= 0 && idx < rows.size())
             {
                 Row r = rows.get(idx);
-                renderTooltip(ps, Component.literal(r.entry.fqcn), mouseX, mouseY);
+                gg.renderTooltip(this.font, Component.literal(r.entry.fqcn), mouseX, mouseY);
             }
         }
     }
 
-    private void renderRowsClipped(PoseStack ps, int mouseX, int mouseY, int listTop, int listBot)
+    private void renderRowsClipped(GuiGraphics gg, int mouseX, int mouseY, int listTop, int listBot)
     {
         for (int i = 0; i < rows.size(); i++)
         {
             int rowY = listTop + i * ROW_H - scrollY;
             if (rowY + ROW_H <= listTop) continue;
             if (rowY >= listBot) break;
-            renderRow(ps, rows.get(i), rowY, mouseX, mouseY);
+            renderRow(gg, rows.get(i), rowY, mouseX, mouseY);
         }
     }
 
-    private void renderRow(PoseStack ps, Row r, int rowY, int mouseX, int mouseY)
+    private void renderRow(GuiGraphics gg, Row r, int rowY, int mouseX, int mouseY)
     {
 
         int band = (r.entry.blacklisted ? 0x40CC4040 : 0x20FFFFFF);
-        GuiComponent.fill(ps, 0, rowY, width, rowY + ROW_H, band);
+        gg.fill( 0, rowY, width, rowY + ROW_H, band);
 
         int tx = ROW_PAD_X;
         int ty = rowY + (ROW_H - THUMB_H) / 2;
-        renderThumb(ps, r, tx, ty);
+        renderThumb(gg, r, tx, ty);
 
         int textX = tx + THUMB_W + 10;
-        font.draw(ps, r.entry.label, textX, rowY + 18, 0xFFFFFFFF);
-        font.draw(ps, shortPkg(r.entry.fqcn), textX, rowY + 32, 0xFFAAAAAA);
+        gg.drawString(font, r.entry.label, textX, rowY + 18, 0xFFFFFFFF, false);
+        gg.drawString(font, shortPkg(r.entry.fqcn), textX, rowY + 32, 0xFFAAAAAA, false);
         if (r.entry.blacklisted)
         {
-            font.draw(ps, "windowing off", textX, rowY + 48, 0xFFFF8080);
+            gg.drawString(font, "windowing off", textX, rowY + 48, 0xFFFF8080, false);
         }
         else
         {
-            font.draw(ps, "windowed (default)", textX, rowY + 48, 0xFF80FF80);
+            gg.drawString(font, "windowed (default)", textX, rowY + 48, 0xFF80FF80, false);
         }
 
         int cx = checkboxX();
         int cy = rowY + (ROW_H - checkboxSize()) / 2;
         boolean cbHover = mouseX >= cx && mouseX < cx + checkboxSize()
                        && mouseY >= cy && mouseY < cy + checkboxSize();
-        GuiComponent.fill(ps, cx, cy, cx + checkboxSize(), cy + checkboxSize(),
+        gg.fill( cx, cy, cx + checkboxSize(), cy + checkboxSize(),
             cbHover ? 0xFF505060 : 0xFF303038);
-        GuiComponent.fill(ps, cx, cy, cx + checkboxSize(), cy + 1, 0xFF707080);
-        GuiComponent.fill(ps, cx, cy + checkboxSize() - 1, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
-        GuiComponent.fill(ps, cx, cy, cx + 1, cy + checkboxSize(), 0xFF707080);
-        GuiComponent.fill(ps, cx + checkboxSize() - 1, cy, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
+        gg.fill( cx, cy, cx + checkboxSize(), cy + 1, 0xFF707080);
+        gg.fill( cx, cy + checkboxSize() - 1, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
+        gg.fill( cx, cy, cx + 1, cy + checkboxSize(), 0xFF707080);
+        gg.fill( cx + checkboxSize() - 1, cy, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
         if (r.entry.blacklisted)
         {
-            GuiComponent.fill(ps, cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
+            gg.fill( cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
         }
-        font.draw(ps, "block", cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC);
+        gg.drawString(font, "block", cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
 
         if (r.hasThumb())
         {
@@ -228,21 +227,19 @@ public class ScreenBlacklistScreen extends Screen
             int by = rowY + (ROW_H - recaptureBtnH()) / 2 + 22;
             boolean bHover = mouseX >= bx && mouseX < bx + recaptureBtnW()
                           && mouseY >= by && mouseY < by + recaptureBtnH();
-            GuiComponent.fill(ps, bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
+            gg.fill( bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
                 bHover ? 0xFF505060 : 0xFF303038);
             String label = "Recapture";
             int lw = font.width(label);
-            font.draw(ps, label,
-                bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2,
-                0xFFFFFFFF);
+            gg.drawString(font, label, bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2, 0xFFFFFFFF, false);
         }
     }
 
-    private void renderThumb(PoseStack ps, Row r, int x, int y)
+    private void renderThumb(GuiGraphics gg, Row r, int x, int y)
     {
 
-        GuiComponent.fill(ps, x - 1, y - 1, x + THUMB_W + 1, y + THUMB_H + 1, 0xFF000000);
-        GuiComponent.fill(ps, x, y, x + THUMB_W, y + THUMB_H, 0xFF1A1A22);
+        gg.fill( x - 1, y - 1, x + THUMB_W + 1, y + THUMB_H + 1, 0xFF000000);
+        gg.fill( x, y, x + THUMB_W, y + THUMB_H, 0xFF1A1A22);
 
         ResourceLocation tex = r.getOrLoadThumb();
         if (tex == null)
@@ -250,10 +247,10 @@ public class ScreenBlacklistScreen extends Screen
 
             String s = "no preview";
             int sw = font.width(s);
-            font.draw(ps, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888);
+            gg.drawString(font, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888, false);
             String s2 = "open it once";
             int s2w = font.width(s2);
-            font.draw(ps, s2, x + (THUMB_W - s2w) / 2, y + (THUMB_H - 8) / 2 + 12, 0xFF555555);
+            gg.drawString(font, s2, x + (THUMB_W - s2w) / 2, y + (THUMB_H - 8) / 2 + 12, 0xFF555555, false);
             return;
         }
 
@@ -266,10 +263,8 @@ public class ScreenBlacklistScreen extends Screen
         int dh = Math.max(1, Math.round(ih * s));
         int dx = x + (THUMB_W - dw) / 2;
         int dy = y + (THUMB_H - dh) / 2;
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, tex);
         RenderSystem.enableBlend();
-        GuiComponent.blit(ps, dx, dy, 0, 0, dw, dh, dw, dh);
+        gg.blit(tex, dx, dy, 0, 0, dw, dh, dw, dh);
         RenderSystem.disableBlend();
     }
 

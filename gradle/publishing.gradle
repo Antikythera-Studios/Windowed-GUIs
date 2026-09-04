@@ -21,14 +21,10 @@
 // ===================================================================================================
 
 // The tracked mod_version property only holds the minor.patch portion; the major component is derived
-// from the Minecraft version (1.19.4 -> 19), matching the scheme in the root build.gradle.
+// from the Minecraft version (1.20.1 -> 20), matching the scheme in the root build.gradle.
 def mcParts = mc_version.split('\\.')
 def mcMinor = mcParts.length > 1 ? mcParts[1] : mc_version
 def modFullVersion = "${mcMinor}.${mod_version}"
-
-// A single jar covers the whole range, so every upload is tagged with each supported Minecraft version.
-def supportedMcVersions = [mc_version_min, mc_version]
-def mcVersionLabel = "${mc_version_min}-${mc_version}"
 
 // --- Changelog extraction -------------------------------------------------------------------------
 
@@ -46,7 +42,7 @@ def currentChangelog = extractCurrentChangelog()
 def releaseChangelog = currentChangelog == null ? null : """${currentChangelog}
 
 ### **Tested against:**
-- **Minecraft:** ${mc_version_min} - ${mc_version}
+- **Minecraft:** ${mc_version}
 - **Forge:** ${forge_version}
 - **Fabric Loader:** ${fabric_loader_version}""".toString()
 
@@ -80,7 +76,7 @@ publishMods {
         accessToken = providers.environmentVariable("WINDOWED_GUIS_CURSEFORGE_API")
         projectId = curseforge_id
         projectSlug = curseforge_slug
-        minecraftVersions.addAll(supportedMcVersions)
+        minecraftVersions.add(mc_version)
         clientRequired = true
         serverRequired = true
     }
@@ -89,7 +85,7 @@ publishMods {
     def mrOptions = modrinthOptions {
         accessToken = providers.environmentVariable("WINDOWED_GUIS_MODRINTH_API")
         projectId = modrinth_id
-        minecraftVersions.addAll(supportedMcVersions)
+        minecraftVersions.add(mc_version)
     }
 
     // --- CurseForge ---
@@ -97,16 +93,16 @@ publishMods {
         from cfOptions
         file project(":forge")
         modLoaders.add("forge")
-        displayName = "${mod_name} ${modFullVersion} - Forge ${mcVersionLabel}"
-        version = "${modFullVersion}-mc${mcVersionLabel}-forge"
+        displayName = "${mod_name} ${modFullVersion} - Forge ${mc_version}"
+        version = "${modFullVersion}-mc${mc_version}-forge"
         announcementTitle = "Download from CurseForge (forge)"
     }
     curseforge("curseforgeFabric") {
         from cfOptions
         file project(":fabric")
         modLoaders.add("fabric")
-        displayName = "${mod_name} ${modFullVersion} - Fabric ${mcVersionLabel}"
-        version = "${modFullVersion}-mc${mcVersionLabel}-fabric"
+        displayName = "${mod_name} ${modFullVersion} - Fabric ${mc_version}"
+        version = "${modFullVersion}-mc${mc_version}-fabric"
         announcementTitle = "Download from CurseForge (fabric)"
     }
 
@@ -115,16 +111,16 @@ publishMods {
         from mrOptions
         file project(":forge")
         modLoaders.add("forge")
-        displayName = "${mod_name} ${modFullVersion} - Forge ${mcVersionLabel}"
-        version = "${modFullVersion}-mc${mcVersionLabel}-forge"
+        displayName = "${mod_name} ${modFullVersion} - Forge ${mc_version}"
+        version = "${modFullVersion}-mc${mc_version}-forge"
         announcementTitle = "Download from Modrinth (forge)"
     }
     modrinth("modrinthFabric") {
         from mrOptions
         file project(":fabric")
         modLoaders.add("fabric")
-        displayName = "${mod_name} ${modFullVersion} - Fabric ${mcVersionLabel}"
-        version = "${modFullVersion}-mc${mcVersionLabel}-fabric"
+        displayName = "${mod_name} ${modFullVersion} - Fabric ${mc_version}"
+        version = "${modFullVersion}-mc${mc_version}-fabric"
         announcementTitle = "Download from Modrinth (fabric)"
     }
 
@@ -137,12 +133,12 @@ publishMods {
             webhookUrl = discordWebhook
             dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
             username = "Update Notification"
-            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.19.3-1.19.4/common/src/main/resources/assets/branding/icon.png"
+            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.20.1/common/src/main/resources/assets/branding/icon.png"
             content = changelog.map { "# ${mod_name} ${modFullVersion} is out!\n\n" + it }
             style {
                 look = "MODERN"
                 link = "EMBED"
-                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.19.3-1.19.4/common/src/main/resources/assets/branding/icon.png"
+                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.20.1/common/src/main/resources/assets/branding/icon.png"
             }
         }
     }

@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.mixin.accessor;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.Nullable;
@@ -34,5 +34,5 @@ public interface AbstractContainerScreenAccessor
     Slot windowedguis$findSlot(double mouseX, double mouseY);
 
     @Invoker("renderTooltip")
-    void windowedguis$invokeRenderTooltip(PoseStack ps, int mx, int my);
+    void windowedguis$invokeRenderTooltip(GuiGraphics gg, int mx, int my);
 }

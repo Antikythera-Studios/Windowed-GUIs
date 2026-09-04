@@ -1,5 +1,6 @@
 package me.guivnf.mods.windowedguis.compat.ftblib;
 
+import net.minecraft.client.gui.GuiGraphics;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -72,7 +73,7 @@ public final class FtbLibSidebarCompat
         }
     }
 
-    public static void renderGlobal(PoseStack ps, int mouseX, int mouseY, float partial)
+    public static void renderGlobal(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         if (global == null) return;
         int offset = currentTopOffset();
@@ -83,7 +84,7 @@ public final class FtbLibSidebarCompat
         try
         {
             global.visible = true;
-            global.render(ps, mouseX, mouseY - offset, partial);
+            global.render(gg, mouseX, mouseY - offset, partial);
             lastX = McCompat.widgetX(global);
             lastY = McCompat.widgetY(global) + offset;
             lastW = global.getWidth();

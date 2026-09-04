@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.client.compat.forge;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -18,7 +18,7 @@ public final class ScreenEventBridgeImpl
     private ScreenEventBridgeImpl() {}
 
     private static int postRenderCounter = 0;
-    public static void firePostRender(Screen screen, PoseStack stack, int mouseX, int mouseY, float partial)
+    public static void firePostRender(Screen screen, GuiGraphics stack, int mouseX, int mouseY, float partial)
     {
         try
         {
@@ -56,7 +56,7 @@ public final class ScreenEventBridgeImpl
         }
     }
 
-    public static void fireBackgroundDrawn(Screen screen, PoseStack stack)
+    public static void fireBackgroundDrawn(Screen screen, GuiGraphics stack)
     {
         try
         {

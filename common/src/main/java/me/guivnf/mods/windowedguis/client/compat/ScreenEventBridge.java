@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.client.compat;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -9,7 +9,7 @@ public final class ScreenEventBridge
     private ScreenEventBridge() {}
 
     @ExpectPlatform
-    public static void firePostRender(Screen screen, PoseStack stack, int mouseX, int mouseY, float partial)
+    public static void firePostRender(Screen screen, GuiGraphics stack, int mouseX, int mouseY, float partial)
     {
         throw new AssertionError();
     }
@@ -21,7 +21,7 @@ public final class ScreenEventBridge
     }
 
     @ExpectPlatform
-    public static void fireBackgroundDrawn(Screen screen, PoseStack stack)
+    public static void fireBackgroundDrawn(Screen screen, GuiGraphics stack)
     {
         throw new AssertionError();
     }
