@@ -14,11 +14,12 @@ public final class IconRenderCompat
         gg.renderItem(stack, x, y);
     }
 
-    public static boolean renderEntity(GuiGraphics gg, int x, int y, int scale, LivingEntity entity)
+    public static boolean renderEntity(GuiGraphics gg, int x, int y, int size, int scale, LivingEntity entity)
     {
         try
         {
-            InventoryScreen.renderEntityInInventoryFollowsMouse(gg, x, y, scale, 0.0f, 0.0f, entity);
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
+                gg, x, y, x + size, y + size, scale, 0.0625f, 0.0f, 0.0f, entity);
             return true;
         }
         catch (Throwable ignored)

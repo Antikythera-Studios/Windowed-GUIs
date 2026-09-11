@@ -16,7 +16,7 @@
     "windowedguis.fabric.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.14",
+    "fabricloader": ">=0.16",
     "fabric-api": "*",
     "architectury": ">=${architectury_version_min}",
     "minecraft": "${mc_version_range_fabric}"

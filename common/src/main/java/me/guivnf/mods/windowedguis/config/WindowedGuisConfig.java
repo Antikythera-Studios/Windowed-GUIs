@@ -38,6 +38,8 @@ public final class WindowedGuisConfig
     public static boolean transparentChromeBg = DEF_TRANSPARENT_CHROME_BG;
     public static boolean hideInventoryInContainers = DEF_HIDE_INV_IN_CONTAINERS;
 
+    public static boolean debugLogging = false;
+
     private WindowedGuisConfig() {}
 
     public static Path file()
@@ -65,6 +67,9 @@ public final class WindowedGuisConfig
             chromeOnTabRow    = getBool(o, "chromeOnTabRow",    DEF_CHROME_ON_TAB_ROW);
             transparentChromeBg = getBool(o, "transparentChromeBg", DEF_TRANSPARENT_CHROME_BG);
             hideInventoryInContainers = getBool(o, "hideInventoryInContainers", DEF_HIDE_INV_IN_CONTAINERS);
+            debugLogging = getBool(o, "debugLogging", false);
+            me.guivnf.mods.windowedguis.WindowedGuisMod.DEBUG_LOGGING =
+                debugLogging || Boolean.getBoolean("windowedguis.debug");
             WindowedGuisMod.debug("[WG] config loaded from {}", f);
         }
         catch (Throwable t)
@@ -79,6 +84,7 @@ public final class WindowedGuisConfig
         JsonObject o = new JsonObject();
         o.addProperty("maxVisibleTabs", maxVisibleTabs);
         o.addProperty("hideTaskbar", hideTaskbar);
+        o.addProperty("debugLogging", debugLogging);
         o.addProperty("showOptionsBtn", showOptionsBtn);
         o.addProperty("showMinimizeBtn", showMinimizeBtn);
         o.addProperty("showCloseBtn", showCloseBtn);

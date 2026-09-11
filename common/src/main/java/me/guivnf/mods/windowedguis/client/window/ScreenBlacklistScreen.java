@@ -70,7 +70,7 @@ public class ScreenBlacklistScreen extends Screen
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double dy)
+    public boolean mouseScrolled(double mx, double my, double dx, double dy)
     {
         scrollY -= (int) (dy * 24);
         recomputeScrollLimit();
@@ -133,7 +133,7 @@ public class ScreenBlacklistScreen extends Screen
     @Override
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
-        renderBackground(gg);
+        renderBackground(gg, mouseX, mouseY, partial);
         gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
         gg.drawCenteredString( font,
             Component.literal(rows.size() + " known screens - toggle to keep windowing off"),

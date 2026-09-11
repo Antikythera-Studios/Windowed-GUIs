@@ -77,9 +77,9 @@ public final class FtbLibSidebarCompat
     {
         if (global == null) return;
         int offset = currentTopOffset();
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
-        modelView.translate(0.0, offset, 0.0);
+        org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.translate(0.0f, offset, 0.0f);
         RenderSystem.applyModelViewMatrix();
         try
         {
@@ -97,10 +97,12 @@ public final class FtbLibSidebarCompat
         }
         finally
         {
-            modelView.popPose();
+            modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }
     }
+
+    private static boolean pressHandled;
 
     public static boolean clickGlobal(double mx, double my, int button)
     {
@@ -110,7 +112,26 @@ public final class FtbLibSidebarCompat
         try
         {
             int offset = currentTopOffset();
-            return global.mouseClicked(mx, my - offset, button);
+            boolean handled = global.mouseClicked(mx, my - offset, button);
+            if (handled) pressHandled = true;
+            return handled;
+        }
+        catch (Throwable t)
+        {
+            global = null;
+            return false;
+        }
+    }
+
+    public static boolean releaseGlobal(double mx, double my, int button)
+    {
+        if (!pressHandled) return false;
+        pressHandled = false;
+        if (global == null) return false;
+        try
+        {
+            int offset = currentTopOffset();
+            return global.mouseReleased(mx, my - offset, button);
         }
         catch (Throwable t)
         {
@@ -134,6 +155,7 @@ public final class FtbLibSidebarCompat
 
     public static void clear()
     {
+        pressHandled = false;
         global = null;
         lastW = lastH = 0;
     }

@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerImplMixin
+    implements me.guivnf.mods.windowedguis.server.MenuSwapHolder
 {
     static {
         WindowedGuisMod.debug("[WG-server] ServerGamePacketListenerImplMixin <clinit> reached");
@@ -63,6 +64,7 @@ public abstract class ServerGamePacketListenerImplMixin
     @Unique
     private void windowedguis$swapIn(AbstractContainerMenu target)
     {
+        windowedguis$restoreSwappedMenu();
         if (target == null) return;
         ServerPlayer player = windowedguis$getPlayer();
         if (player == null) return;
@@ -84,9 +86,21 @@ public abstract class ServerGamePacketListenerImplMixin
         }
     }
 
+    @Override
+    public void windowedguis$restoreSwappedMenu()
+    {
+        if (windowedguis$savedMenu == null) return;
+        WindowedGuisMod.LOGGER.warn(
+            "[WG-server] a packet handler exited without restoring the active menu"
+            + " (id={}); restoring it before the container validity check",
+            windowedguis$savedMenu.containerId);
+        windowedguis$swapOut();
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void windowedguis$listenerTick(CallbackInfo ci)
     {
+        windowedguis$restoreSwappedMenu();
         int n = windowedguis$tickCounter.incrementAndGet();
         if (n == 1 || n % 200 == 0)
         {
@@ -244,7 +258,7 @@ public abstract class ServerGamePacketListenerImplMixin
     @Inject(method = "handleContainerButtonClick", at = @At("HEAD"))
     private void windowedguis$preButtonClick(ServerboundContainerButtonClickPacket packet, CallbackInfo ci)
     {
-        try { windowedguis$swapIn(windowedguis$resolveTarget(packet.getContainerId())); }
+        try { windowedguis$swapIn(windowedguis$resolveTarget(packet.containerId())); }
         catch (Throwable ignored) {}
     }
 
@@ -274,8 +288,8 @@ public abstract class ServerGamePacketListenerImplMixin
             if (player == null) return;
             ItemStack carried = player.inventoryMenu.getCarried();
             WindowedGuisMod.debug(
-                "[WG-s-CREATIVE] handleSetCreativeModeSlot slot={} → broadcast carried={} to all menus",
-                packet.getSlotNum(),
+                "[WG-s-CREATIVE] handleSetCreativeModeSlot slot={} -> broadcast carried={} to all menus",
+                packet.slotNum(),
                 carried == null || carried.isEmpty() ? "EMPTY"
                     : carried.getCount() + "x "
                       + McCompat.itemPath(carried));

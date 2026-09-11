@@ -374,8 +374,7 @@ public final class Tab
     }
 
     private static final net.minecraft.resources.ResourceLocation
-        WINDOWEDGUIS_GLINT = new net.minecraft.resources.ResourceLocation(
-            "textures/misc/enchanted_glint_item.png");
+        WINDOWEDGUIS_GLINT = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/misc/enchanted_glint_item.png");
 
     private static final int GLINT_TEX = 128;
     private static final long GLINT_U_PERIOD_MS = 13750L;
@@ -389,7 +388,7 @@ public final class Tab
         net.minecraft.resources.ResourceLocation skin;
         try
         {
-            skin = mc.player.getSkinTextureLocation();
+            skin = mc.player.getSkin().texture();
         }
         catch (Throwable t)
         {
@@ -444,10 +443,8 @@ public final class Tab
         {
             float fit = Math.max(le.getBbHeight(), le.getBbWidth());
             int modelScale = Math.max(2, Math.round((size * 0.85f) / Math.max(0.25f, fit)));
-            int anchorX = x + size / 2;
-            int anchorY = y + size - Math.max(1, size / 16);
             if (me.guivnf.mods.windowedguis.compat.IconRenderCompat
-                    .renderEntity(gg, anchorX, anchorY, modelScale, le)) return;
+                    .renderEntity(gg, x, y, size, modelScale, le)) return;
         }
         ItemStack icon = taskbarIcon();
         if (icon.isEmpty()) return;
@@ -458,14 +455,14 @@ public final class Tab
             return;
         }
         float scale = size / 16.0f;
-        com.mojang.blaze3d.vertex.PoseStack mv =
+        org.joml.Matrix4fStack mv =
             com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
-        mv.pushPose();
-        mv.translate(x, y, 0.0);
+        mv.pushMatrix();
+        mv.translate(x, y, 0.0f);
         mv.scale(scale, scale, 1.0f);
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
         me.guivnf.mods.windowedguis.compat.IconRenderCompat.renderItem(gg, icon, 0, 0);
-        mv.popPose();
+        mv.popMatrix();
         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
     }
 

@@ -30,11 +30,7 @@ public final class McCompat
     public static Item itemFromKey(ResourceLocation id)
     {
         if (id == null) return null;
-        CompoundTag tag = new CompoundTag();
-        tag.putString("id", id.toString());
-        tag.putByte("Count", (byte) 1);
-        ItemStack stack = ItemStack.of(tag);
-        return stack.isEmpty() ? null : stack.getItem();
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).orElse(null);
     }
 
     public static String itemPath(ItemStack stack)

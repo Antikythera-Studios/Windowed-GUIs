@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class WindowedGuisJeiPlugin implements IModPlugin
 {
     private static final ResourceLocation UID =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "jei_plugin");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "jei_plugin");
 
     @Override
     public ResourceLocation getPluginUid()

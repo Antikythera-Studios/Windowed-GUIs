@@ -445,13 +445,13 @@ public final class Taskbar
         com.mojang.blaze3d.systems.RenderSystem.clear(
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
-        modelView.translate(px, py, 0.0);
+        org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.translate(px, py, 0.0f);
         modelView.scale(s, s, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
-        WindowManager.beginRender();
+        WindowManager.beginRender(px, py, s);
         try
         {
 
@@ -461,7 +461,7 @@ public final class Taskbar
         finally
         {
             WindowManager.endRender();
-            modelView.popPose();
+            modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         }

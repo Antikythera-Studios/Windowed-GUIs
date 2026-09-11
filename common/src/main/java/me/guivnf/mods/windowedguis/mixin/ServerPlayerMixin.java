@@ -136,6 +136,23 @@ public abstract class ServerPlayerMixin
             ci.cancel();
             return;
         }
+
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        AbstractContainerMenu cm = self.containerMenu;
+        if (cm != null && cm != self.inventoryMenu)
+        {
+            Map<Integer, AbstractContainerMenu> tracked = ServerMenuTracker.get(self);
+            if (tracked != null && tracked.get(cm.containerId) == cm)
+            {
+                me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
+                    "[WG-server] closeContainer CANCELLED for tracked windowed menu id={}"
+                    + " - vanilla sends the close packet before doCloseContainer, which would"
+                    + " have made the client discard a window the server is still holding",
+                    cm.containerId);
+                ci.cancel();
+                return;
+            }
+        }
         me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
             "[WG-server] ServerPlayer.closeContainer called");
     }
@@ -147,6 +164,15 @@ public abstract class ServerPlayerMixin
     private void windowedguis$tickAllMenus(CallbackInfo ci)
     {
         ServerPlayer self = (ServerPlayer) (Object) this;
+
+        try
+        {
+            if (self.connection instanceof me.guivnf.mods.windowedguis.server.MenuSwapHolder h)
+            {
+                h.windowedguis$restoreSwappedMenu();
+            }
+        }
+        catch (Throwable ignored) {}
 
         try
         {
@@ -241,6 +267,9 @@ public abstract class ServerPlayerMixin
                     && m != self.containerMenu
                     && !m.stillValid(self))
                 {
+                    me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
+                        "[WG-server] auto-closing tracked menu id={} class={} - stillValid()==false",
+                        m.containerId, m.getClass().getSimpleName());
                     m.removed(self);
                     self.connection.send(new ClientboundContainerClosePacket(m.containerId));
                     it.remove();
@@ -248,8 +277,26 @@ public abstract class ServerPlayerMixin
             }
             catch (Throwable t)
             {
-                if (m != self.containerMenu) it.remove();
+                if (m != self.containerMenu)
+                {
+                    me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
+                        "[WG-server] dropping tracked menu id=" + m.containerId
+                        + " class=" + m.getClass().getSimpleName()
+                        + " - it threw during the per-tick sync", t);
+                    try { m.removed(self); } catch (Throwable ignored) {}
+                    try {
+                        self.connection.send(new ClientboundContainerClosePacket(m.containerId));
+                    } catch (Throwable ignored) {}
+                    it.remove();
+                }
+                else
+                {
+                    me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
+                        "[WG-server] active menu id=" + m.containerId
+                        + " threw during the per-tick sync (kept)", t);
+                }
             }
         }
     }
+
 }

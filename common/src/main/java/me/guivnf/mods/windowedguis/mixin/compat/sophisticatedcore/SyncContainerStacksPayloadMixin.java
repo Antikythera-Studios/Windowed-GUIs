@@ -14,15 +14,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
+import java.util.List;
 
 @Pseudo
-@Mixin(targets = "net.p3pp3rf1y.sophisticatedcore.network.SyncSlotStackMessage", remap = false)
-public class SyncSlotStackMessageMixin
+@Mixin(targets = "net.p3pp3rf1y.sophisticatedcore.network.SyncContainerStacksPayload", remap = false)
+public class SyncContainerStacksPayloadMixin
 {
     @Unique private static Field windowedguis$WINDOW_ID;
     @Unique private static Field windowedguis$STATE_ID;
-    @Unique private static Field windowedguis$SLOT_NUMBER;
-    @Unique private static Field windowedguis$STACK;
+    @Unique private static Field windowedguis$ITEM_STACKS;
+    @Unique private static Field windowedguis$CARRIED_STACK;
     @Unique private static boolean windowedguis$reflectInited;
     @Unique private static boolean windowedguis$reflectFailed;
 
@@ -34,24 +35,25 @@ public class SyncSlotStackMessageMixin
         {
             windowedguis$WINDOW_ID = cls.getDeclaredField("windowId");
             windowedguis$STATE_ID = cls.getDeclaredField("stateId");
-            windowedguis$SLOT_NUMBER = cls.getDeclaredField("slotNumber");
-            windowedguis$STACK = cls.getDeclaredField("stack");
+            windowedguis$ITEM_STACKS = cls.getDeclaredField("itemStacks");
+            windowedguis$CARRIED_STACK = cls.getDeclaredField("carriedStack");
             windowedguis$WINDOW_ID.setAccessible(true);
             windowedguis$STATE_ID.setAccessible(true);
-            windowedguis$SLOT_NUMBER.setAccessible(true);
-            windowedguis$STACK.setAccessible(true);
+            windowedguis$ITEM_STACKS.setAccessible(true);
+            windowedguis$CARRIED_STACK.setAccessible(true);
             windowedguis$reflectInited = true;
         }
         catch (Throwable t)
         {
             WindowedGuisMod.LOGGER.warn(
-                "[WG-compat-SB] reflection setup failed for SyncSlotStackMessage - falling back to SB default", t);
+                "[WG-compat-SB] reflection setup failed for SyncContainerStacksPayload - falling back to SB default", t);
             windowedguis$reflectFailed = true;
         }
     }
 
-    @Inject(method = "handleMessage", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void windowedguis$rerouteToTrackedMenu(@Coerce Object msg, CallbackInfo ci)
+    @SuppressWarnings("unchecked")
+    @Inject(method = "handlePayload", at = @At("HEAD"), cancellable = true, remap = false)
+    private static void windowedguis$rerouteToTrackedMenu(@Coerce Object msg, @Coerce Object context, CallbackInfo ci)
     {
         try
         {
@@ -60,13 +62,13 @@ public class SyncSlotStackMessageMixin
             if (!windowedguis$reflectInited) return;
             int windowId = windowedguis$WINDOW_ID.getInt(msg);
             int stateId = windowedguis$STATE_ID.getInt(msg);
-            int slot = windowedguis$SLOT_NUMBER.getInt(msg);
-            ItemStack stack = (ItemStack) windowedguis$STACK.get(msg);
+            List<ItemStack> itemStacks = (List<ItemStack>) windowedguis$ITEM_STACKS.get(msg);
+            ItemStack carriedStack = (ItemStack) windowedguis$CARRIED_STACK.get(msg);
 
             if (Minecraft.getInstance().player == null) return;
             AbstractContainerMenu target = WindowManager.findMenuByContainerId(windowId);
             if (target == null) return;
-            target.setItem(slot, stateId, stack);
+            target.initializeContents(stateId, itemStacks, carriedStack);
             ci.cancel();
         }
         catch (Throwable t)

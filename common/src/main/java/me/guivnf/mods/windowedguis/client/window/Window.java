@@ -688,9 +688,9 @@ public class Window
             renderTabStrip(gg, mouseX, mouseY);
         }
 
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
-        modelView.translate(contentX(), contentY(), 0.0);
+        org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.translate(contentX(), contentY(), 0.0f);
         modelView.scale(scale, scale, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
@@ -699,7 +699,7 @@ public class Window
 
         if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 0.5f);
 
-        WindowManager.beginRender();
+        WindowManager.beginRender(contentX(), contentY(), scale);
 
         var trashTok = me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
             .beforeChildRender(getChild());
@@ -717,7 +717,7 @@ public class Window
             WindowManager.endRender();
             if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             gg.flush();
-            modelView.popPose();
+            modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }
 
@@ -752,9 +752,9 @@ public class Window
         boolean minHover     = hitMinimizeBtn(mouseX, mouseY);
         boolean closeHover   = hitCloseBtn(mouseX, mouseY);
 
-        PoseStack chromeMv = RenderSystem.getModelViewStack();
-        chromeMv.pushPose();
-        chromeMv.translate(x, y, 0.0);
+        org.joml.Matrix4fStack chromeMv = RenderSystem.getModelViewStack();
+        chromeMv.pushMatrix();
+        chromeMv.translate(x, y, 0.0f);
         chromeMv.scale(scale, scale, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
@@ -786,7 +786,7 @@ public class Window
                 nCloseBtnX(), nCloseBtnY(), BTN, BTN, closeHover);
         }
 
-        chromeMv.popPose();
+        chromeMv.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -969,9 +969,9 @@ public class Window
         boolean leftHover = hitTabLeftArrow(mouseX, mouseY);
         boolean rightHover = hitTabRightArrow(mouseX, mouseY);
 
-        PoseStack mv = RenderSystem.getModelViewStack();
-        mv.pushPose();
-        mv.translate(x, y - TAB_STRIP_H * (double) scale, 0.0);
+        org.joml.Matrix4fStack mv = RenderSystem.getModelViewStack();
+        mv.pushMatrix();
+        mv.translate(x, y - TAB_STRIP_H * (float) scale, 0.0f);
         mv.scale(scale, scale, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
@@ -1028,7 +1028,7 @@ public class Window
             gg.drawString(font, rt, (int) (rax + (TAB_ARROW_W - font.width(rt)) / 2f), (int) ((TAB_STRIP_H - textH) / 2f), rightColor, false);
         }
 
-        mv.popPose();
+        mv.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -1343,13 +1343,13 @@ public class Window
         catch (Throwable ignored) { return false; }
     }
 
-    public boolean mouseScrolled(double mx, double my, double delta)
+    public boolean mouseScrolled(double mx, double my, double dx, double delta)
     {
         if (hitContent(mx, my))
         {
             double cmx = (mx - contentX()) / scale;
             double cmy = (my - contentY()) / scale;
-            return getChild().mouseScrolled(cmx, cmy, delta);
+            return getChild().mouseScrolled(cmx, cmy, dx, delta);
         }
         return false;
     }
@@ -1402,9 +1402,9 @@ public class Window
     public void renderTooltipOnly(GuiGraphics gg, int mouseX, int mouseY)
     {
         if (!initialized || closed) return;
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
-        modelView.translate(contentX(), contentY(), 0.0);
+        org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.translate(contentX(), contentY(), 0.0f);
         modelView.scale(scale, scale, 1.0f);
         RenderSystem.applyModelViewMatrix();
         int cmx = (int) Math.round((mouseX - contentX()) / scale);
@@ -1417,7 +1417,7 @@ public class Window
         finally
         {
             gg.flush();
-            modelView.popPose();
+            modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }
     }

@@ -22,23 +22,27 @@ public abstract class ContainerOpenersCounterMixin
 {
     @Shadow protected abstract boolean isOwnContainer(Player player);
 
-    @Inject(method = "getOpenCount", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getPlayersWithContainerOpen", at = @At("RETURN"), cancellable = true)
     private void windowedguis$countTrackedViewers(Level level, BlockPos pos,
-                                                   CallbackInfoReturnable<Integer> cir)
+                                                   CallbackInfoReturnable<java.util.List<Player>> cir)
     {
         try
         {
             if (!(level instanceof ServerLevel sl)) return;
-            int viewers = 0;
+            java.util.List<Player> vanilla = cir.getReturnValue();
+            java.util.List<Player> merged = null;
             for (ServerPlayer sp : sl.players())
             {
-                if (windowedguis$playerViews(sp)) viewers++;
+                if (vanilla != null && vanilla.contains(sp)) continue;
+                if (!windowedguis$playerViews(sp)) continue;
+                if (merged == null)
+                {
+                    merged = new java.util.ArrayList<>(
+                        vanilla == null ? java.util.List.of() : vanilla);
+                }
+                merged.add(sp);
             }
-            int vanilla = cir.getReturnValue();
-            if (viewers > vanilla)
-            {
-                cir.setReturnValue(viewers);
-            }
+            if (merged != null) cir.setReturnValue(merged);
         }
         catch (Throwable ignored) {}
     }

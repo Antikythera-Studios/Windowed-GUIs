@@ -3,7 +3,7 @@
 //   https://github.com/modmuss50/mod-publish-plugin
 //
 // The changelog is pulled straight out of CHANGELOG.md for the current version, a "Tested against:"
-// footer is appended, and the Forge + Fabric jars are pushed to Modrinth and CurseForge in one go,
+// footer is appended, and the NeoForge + Fabric jars are pushed to Modrinth and CurseForge in one go,
 // followed by a single Discord release announcement.
 //
 // This block lives in the *root* project (the plugin's recommended pattern for multi-loader builds), so
@@ -25,6 +25,8 @@
 def mcParts = mc_version.split('\\.')
 def mcMinor = mcParts.length > 1 ? mcParts[1] : mc_version
 def modFullVersion = "${mcMinor}.${mod_version}"
+def supportedMcVersions = [mc_version_min, mc_version]
+def mcVersionLabel = mc_version
 
 // --- Changelog extraction -------------------------------------------------------------------------
 
@@ -42,8 +44,8 @@ def currentChangelog = extractCurrentChangelog()
 def releaseChangelog = currentChangelog == null ? null : """${currentChangelog}
 
 ### **Tested against:**
-- **Minecraft:** ${mc_version}
-- **Forge:** ${forge_version}
+- **Minecraft:** ${mcVersionLabel}
+- **NeoForge:** ${neoforge_version}
 - **Fabric Loader:** ${fabric_loader_version}""".toString()
 
 if (releaseChangelog == null) {
@@ -76,7 +78,7 @@ publishMods {
         accessToken = providers.environmentVariable("WINDOWED_GUIS_CURSEFORGE_API")
         projectId = curseforge_id
         projectSlug = curseforge_slug
-        minecraftVersions.add(mc_version)
+        minecraftVersions.addAll(supportedMcVersions)
         clientRequired = true
         serverRequired = true
     }
@@ -85,42 +87,42 @@ publishMods {
     def mrOptions = modrinthOptions {
         accessToken = providers.environmentVariable("WINDOWED_GUIS_MODRINTH_API")
         projectId = modrinth_id
-        minecraftVersions.add(mc_version)
+        minecraftVersions.addAll(supportedMcVersions)
     }
 
     // --- CurseForge ---
-    curseforge("curseforgeForge") {
+    curseforge("curseforgeNeoforge") {
         from cfOptions
-        file project(":forge")
-        modLoaders.add("forge")
-        displayName = "${mod_name} ${modFullVersion} - Forge ${mc_version}"
-        version = "${modFullVersion}-mc${mc_version}-forge"
-        announcementTitle = "Download from CurseForge (forge)"
+        file project(":neoforge")
+        modLoaders.add("neoforge")
+        displayName = "${mod_name} ${modFullVersion} - NeoForge ${mcVersionLabel}"
+        version = "${modFullVersion}-mc${mcVersionLabel}-neoforge"
+        announcementTitle = "Download from CurseForge (neoforge)"
     }
     curseforge("curseforgeFabric") {
         from cfOptions
         file project(":fabric")
         modLoaders.add("fabric")
-        displayName = "${mod_name} ${modFullVersion} - Fabric ${mc_version}"
-        version = "${modFullVersion}-mc${mc_version}-fabric"
+        displayName = "${mod_name} ${modFullVersion} - Fabric ${mcVersionLabel}"
+        version = "${modFullVersion}-mc${mcVersionLabel}-fabric"
         announcementTitle = "Download from CurseForge (fabric)"
     }
 
     // --- Modrinth ---
-    modrinth("modrinthForge") {
+    modrinth("modrinthNeoforge") {
         from mrOptions
-        file project(":forge")
-        modLoaders.add("forge")
-        displayName = "${mod_name} ${modFullVersion} - Forge ${mc_version}"
-        version = "${modFullVersion}-mc${mc_version}-forge"
-        announcementTitle = "Download from Modrinth (forge)"
+        file project(":neoforge")
+        modLoaders.add("neoforge")
+        displayName = "${mod_name} ${modFullVersion} - NeoForge ${mcVersionLabel}"
+        version = "${modFullVersion}-mc${mcVersionLabel}-neoforge"
+        announcementTitle = "Download from Modrinth (neoforge)"
     }
     modrinth("modrinthFabric") {
         from mrOptions
         file project(":fabric")
         modLoaders.add("fabric")
-        displayName = "${mod_name} ${modFullVersion} - Fabric ${mc_version}"
-        version = "${modFullVersion}-mc${mc_version}-fabric"
+        displayName = "${mod_name} ${modFullVersion} - Fabric ${mcVersionLabel}"
+        version = "${modFullVersion}-mc${mcVersionLabel}-fabric"
         announcementTitle = "Download from Modrinth (fabric)"
     }
 
@@ -133,12 +135,12 @@ publishMods {
             webhookUrl = discordWebhook
             dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
             username = "Update Notification"
-            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.20.1/common/src/main/resources/assets/branding/icon.png"
+            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.21.1/common/src/main/resources/assets/branding/icon.png"
             content = changelog.map { "# ${mod_name} ${modFullVersion} is out!\n\n" + it }
             style {
                 look = "MODERN"
                 link = "EMBED"
-                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.20.1/common/src/main/resources/assets/branding/icon.png"
+                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.21.1/common/src/main/resources/assets/branding/icon.png"
             }
         }
     }

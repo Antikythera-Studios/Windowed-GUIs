@@ -243,7 +243,7 @@ public final class TrashSlotCompat
                     Object currentScreen = current == null
                         ? null : COMPONENT_SCREEN_FIELD.get(current);
                     me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                        "[WG-trash] child={}@{} cached.screen={}@{} current.screen={}@{} → {}",
+                        "[WG-trash] child={}@{} cached.screen={}@{} current.screen={}@{} -> {}",
                         child.getClass().getSimpleName(),
                         System.identityHashCode(child),
                         cachedScreen == null ? "null" : cachedScreen.getClass().getSimpleName(),

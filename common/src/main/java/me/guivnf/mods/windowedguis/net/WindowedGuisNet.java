@@ -4,7 +4,7 @@ import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -16,13 +16,13 @@ import java.util.Map;
 public final class WindowedGuisNet
 {
     public static final ResourceLocation SET_CARRIED =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "set_carried");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "set_carried");
 
     public static final ResourceLocation SET_FOCUS =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "set_focus");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "set_focus");
 
     public static final ResourceLocation DROP_TRACKED =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "drop_tracked");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "drop_tracked");
 
     private WindowedGuisNet() {}
 
@@ -32,7 +32,7 @@ public final class WindowedGuisNet
             (buf, context) ->
             {
                 int containerId = buf.readVarInt();
-                ItemStack stack = buf.readItem();
+                ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
                 Player rawPlayer = context.getPlayer();
                 context.queue(() ->
                 {
@@ -100,25 +100,36 @@ public final class WindowedGuisNet
             });
     }
 
+    private static RegistryFriendlyByteBuf clientBuf()
+    {
+        net.minecraft.client.multiplayer.ClientPacketListener conn =
+            net.minecraft.client.Minecraft.getInstance().getConnection();
+        if (conn == null) return null;
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), conn.registryAccess());
+    }
+
     public static void sendSetFocus(int containerId)
     {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        RegistryFriendlyByteBuf buf = clientBuf();
+        if (buf == null) return;
         buf.writeVarInt(containerId);
         NetworkManager.sendToServer(SET_FOCUS, buf);
     }
 
     public static void sendDropTracked(int containerId)
     {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        RegistryFriendlyByteBuf buf = clientBuf();
+        if (buf == null) return;
         buf.writeVarInt(containerId);
         NetworkManager.sendToServer(DROP_TRACKED, buf);
     }
 
     public static void sendSetCarried(int containerId, ItemStack stack)
     {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        RegistryFriendlyByteBuf buf = clientBuf();
+        if (buf == null) return;
         buf.writeVarInt(containerId);
-        buf.writeItem(stack == null ? ItemStack.EMPTY : stack);
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack == null ? ItemStack.EMPTY : stack);
         NetworkManager.sendToServer(SET_CARRIED, buf);
     }
 

@@ -132,8 +132,37 @@ public final class WindowManager
     }
 
     public static boolean isRenderingInWindow() { return renderingInWindow; }
-    static void beginRender() { renderingInWindow = true; }
-    static void endRender() { renderingInWindow = false; }
+
+    private static int renderOffsetX;
+    private static int renderOffsetY;
+    private static float renderScale = 1.0f;
+
+    static void beginRender(int offsetX, int offsetY, float scale)
+    {
+        renderingInWindow = true;
+        renderOffsetX = offsetX;
+        renderOffsetY = offsetY;
+        renderScale = scale;
+    }
+
+    static void endRender()
+    {
+        renderingInWindow = false;
+        renderOffsetX = 0;
+        renderOffsetY = 0;
+        renderScale = 1.0f;
+    }
+
+    public static net.minecraft.client.gui.navigation.ScreenRectangle mapScissorToScreen(
+        net.minecraft.client.gui.navigation.ScreenRectangle rect)
+    {
+        if (rect == null || !renderingInWindow) return rect;
+        int x = renderOffsetX + Math.round(rect.left() * renderScale);
+        int y = renderOffsetY + Math.round(rect.top() * renderScale);
+        int w = Math.max(0, Math.round(rect.width() * renderScale));
+        int h = Math.max(0, Math.round(rect.height() * renderScale));
+        return new net.minecraft.client.gui.navigation.ScreenRectangle(x, y, w, h);
+    }
 
     private static boolean finalTooltipPass;
     public static boolean isFinalTooltipPass() { return finalTooltipPass; }
@@ -404,7 +433,7 @@ public final class WindowManager
         if (repl != null)
         {
             me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG] interceptOpen → replacing source window's active tab with {} (in-place update)",
+                "[WG] interceptOpen -> replacing source window's active tab with {} (in-place update)",
                 containerScreen.getClass().getSimpleName());
             repl.replaceActiveTab(containerScreen, mc);
             d.focusWindow(repl);

@@ -1,24 +1,24 @@
 modLoader = "javafml"
-loaderVersion = "[${forge_loader_min},)"
+loaderVersion = "[4,)"
 license = "All Rights Reserved"
 
 [[dependencies.windowedguis]]
-    modId = "forge"
-    mandatory = true
-    versionRange = "[${forge_loader_min},)"
+    modId = "neoforge"
+    type = "required"
+    versionRange = "${neoforge_version_range}"
     ordering = "NONE"
     side = "BOTH"
 
 [[dependencies.windowedguis]]
     modId = "minecraft"
-    mandatory = true
-    versionRange = "${mc_version_range_forge}"
+    type = "required"
+    versionRange = "${mc_version_range_neoforge}"
     ordering = "NONE"
     side = "BOTH"
 
 [[dependencies.windowedguis]]
     modId = "architectury"
-    mandatory = true
+    type = "required"
     versionRange = "[${architectury_version_min},)"
     ordering = "NONE"
     side = "BOTH"
@@ -35,4 +35,4 @@ license = "All Rights Reserved"
     config = "windowedguis.mixins.json"
 
 [[mixins]]
-    config = "windowedguis.forge.mixins.json"
+    config = "windowedguis.neoforge.mixins.json"

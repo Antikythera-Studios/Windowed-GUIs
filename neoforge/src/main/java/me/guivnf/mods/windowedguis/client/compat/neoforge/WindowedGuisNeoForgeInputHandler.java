@@ -1,25 +1,45 @@
-package me.guivnf.mods.windowedguis.client.compat.forge;
+package me.guivnf.mods.windowedguis.client.compat.neoforge;
 
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.client.window.DesktopScreen;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = WindowedGuisMod.MOD_ID, value = Dist.CLIENT)
-public final class WindowedGuisForgeInputHandler
+@EventBusSubscriber(modid = WindowedGuisMod.MOD_ID, value = Dist.CLIENT)
+public final class WindowedGuisNeoForgeInputHandler
 {
-    private WindowedGuisForgeInputHandler() {}
+    private WindowedGuisNeoForgeInputHandler() {}
 
     private static java.lang.reflect.Field drawEventMouseX;
     private static java.lang.reflect.Field drawEventMouseY;
+
+    private static int lastRealMouseX;
+    private static int lastRealMouseY;
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onScreenDrawPostLate(ScreenEvent.Render.Post e)
+    {
+        if (!(e.getScreen() instanceof DesktopScreen ds)) return;
+        try
+        {
+            ds.renderWindowLayer(e.getGuiGraphics(), lastRealMouseX, lastRealMouseY,
+                e.getPartialTick());
+        }
+        catch (Throwable t)
+        {
+            WindowedGuisMod.LOGGER.warn("[WG] deferred window layer render failed", t);
+        }
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenDrawPost(ScreenEvent.Render.Post e)
     {
         if (!(e.getScreen() instanceof DesktopScreen ds)) return;
+        lastRealMouseX = e.getMouseX();
+        lastRealMouseY = e.getMouseY();
         if (!ds.isOverOwnArea(e.getMouseX(), e.getMouseY())) return;
         try
         {
@@ -69,7 +89,7 @@ public final class WindowedGuisForgeInputHandler
         double mx = e.getMouseX();
         double my = e.getMouseY();
         if (!ds.isOverOwnArea(mx, my)) return;
-        ds.mouseScrolled(mx, my, e.getScrollDelta());
+        ds.mouseScrolled(mx, my, e.getScrollDeltaX(), e.getScrollDeltaY());
         e.setCanceled(true);
     }
 }

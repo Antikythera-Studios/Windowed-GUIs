@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 public final class DesktopScreenHandler implements IScreenHandler<DesktopScreen>
 {
+
     @Override
     @Nullable
     public IGuiProperties apply(DesktopScreen screen)

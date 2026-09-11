@@ -1,10 +1,10 @@
-package me.guivnf.mods.windowedguis.client.compat.forge;
+package me.guivnf.mods.windowedguis.client.compat.neoforge;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.common.MinecraftForge;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +31,7 @@ public final class ScreenEventBridgeImpl
                         ? net.minecraft.client.Minecraft.getInstance().screen.getClass().getSimpleName()
                         : "null");
             }
-            MinecraftForge.EVENT_BUS.post(
+            NeoForge.EVENT_BUS.post(
                 new ScreenEvent.Render.Post(screen, stack, mouseX, mouseY, partial));
         }
         catch (Throwable t)
@@ -46,7 +46,7 @@ public final class ScreenEventBridgeImpl
         try
         {
             List<GuiEventListener> listeners = new ArrayList<>(screen.children());
-            MinecraftForge.EVENT_BUS.post(
+            NeoForge.EVENT_BUS.post(
                 new ScreenEvent.Init.Post(screen, listeners, NOOP, NOOP));
         }
         catch (Throwable t)
@@ -60,7 +60,7 @@ public final class ScreenEventBridgeImpl
     {
         try
         {
-            MinecraftForge.EVENT_BUS.post(
+            NeoForge.EVENT_BUS.post(
                 new ScreenEvent.BackgroundRendered(screen, stack));
         }
         catch (Throwable t)
@@ -74,8 +74,8 @@ public final class ScreenEventBridgeImpl
     {
         try
         {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseButtonPressed.Pre(screen, mx, my, button));
+            return NeoForge.EVENT_BUS.post(
+                new ScreenEvent.MouseButtonPressed.Pre(screen, mx, my, button)).isCanceled();
         }
         catch (Throwable t) { return false; }
     }
@@ -84,18 +84,18 @@ public final class ScreenEventBridgeImpl
     {
         try
         {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseButtonReleased.Pre(screen, mx, my, button));
+            return NeoForge.EVENT_BUS.post(
+                new ScreenEvent.MouseButtonReleased.Pre(screen, mx, my, button)).isCanceled();
         }
         catch (Throwable t) { return false; }
     }
 
-    public static boolean fireMouseScroll(Screen screen, double mx, double my, double delta)
+    public static boolean fireMouseScroll(Screen screen, double mx, double my, double deltaX, double deltaY)
     {
         try
         {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseScrolled.Pre(screen, mx, my, delta));
+            return NeoForge.EVENT_BUS.post(
+                new ScreenEvent.MouseScrolled.Pre(screen, mx, my, deltaX, deltaY)).isCanceled();
         }
         catch (Throwable t) { return false; }
     }
@@ -104,8 +104,8 @@ public final class ScreenEventBridgeImpl
     {
         try
         {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyPressed.Pre(screen, keyCode, scanCode, modifiers));
+            return NeoForge.EVENT_BUS.post(
+                new ScreenEvent.KeyPressed.Pre(screen, keyCode, scanCode, modifiers)).isCanceled();
         }
         catch (Throwable t) { return false; }
     }
@@ -114,8 +114,8 @@ public final class ScreenEventBridgeImpl
     {
         try
         {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyReleased.Pre(screen, keyCode, scanCode, modifiers));
+            return NeoForge.EVENT_BUS.post(
+                new ScreenEvent.KeyReleased.Pre(screen, keyCode, scanCode, modifiers)).isCanceled();
         }
         catch (Throwable t) { return false; }
     }
@@ -124,8 +124,8 @@ public final class ScreenEventBridgeImpl
     {
         try
         {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.CharacterTyped.Pre(screen, codePoint, modifiers));
+            return NeoForge.EVENT_BUS.post(
+                new ScreenEvent.CharacterTyped.Pre(screen, codePoint, modifiers)).isCanceled();
         }
         catch (Throwable t) { return false; }
     }

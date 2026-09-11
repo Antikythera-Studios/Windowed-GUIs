@@ -156,7 +156,7 @@ public class ConfigScreen extends Screen
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double delta)
+    public boolean mouseScrolled(double mx, double my, double dx, double delta)
     {
         if (maxScrollRow > 0 && delta != 0)
         {
@@ -164,7 +164,7 @@ public class ConfigScreen extends Screen
             layoutRows();
             return true;
         }
-        return super.mouseScrolled(mx, my, delta);
+        return super.mouseScrolled(mx, my, dx, delta);
     }
 
     @Override
@@ -219,7 +219,7 @@ public class ConfigScreen extends Screen
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         layoutRows();
-        renderBackground(gg);
+        renderBackground(gg, mouseX, mouseY, partial);
         super.render(gg, mouseX, mouseY, partial);
         gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
         renderScrollbar(gg);

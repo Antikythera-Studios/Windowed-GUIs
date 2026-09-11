@@ -12,17 +12,17 @@ public final class WindowIcons
     public static final int SHEET_H = 14;
 
     public static final ResourceLocation SHEET =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "textures/gui/buttons.png");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/buttons.png");
 
     public static final ResourceLocation TAB =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "textures/gui/tab.png");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/tab.png");
     public static final int TAB_TEX_W = 28;
     public static final int TAB_TEX_H = 16;
     public static final int TAB_CAP = 7;
     public static final int TAB_MID_SRC_W = TAB_TEX_W - 2 * TAB_CAP;
 
     public static final ResourceLocation CHROME_NUB =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "textures/gui/chrome_nub.png");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/chrome_nub.png");
     public static final int CHROME_NUB_TEX_W = 64;
     public static final int CHROME_NUB_TEX_H = 32;
     public static final int CHROME_NUB_W     = 37;
@@ -42,7 +42,7 @@ public final class WindowIcons
     }
 
     public static final ResourceLocation COORD_ARROWS =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "textures/gui/coord_arrows.png");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/coord_arrows.png");
     public static final int COORD_ARROWS_W = 32;
     public static final int COORD_ARROWS_H = 22;
     public static final int COORD_ARROW_W  = 8;
@@ -56,7 +56,7 @@ public final class WindowIcons
     }
 
     public static final ResourceLocation GEAR =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "textures/gui/gear.png");
+        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/gear.png");
     public static final int GEAR_TEX_W = 16;
     public static final int GEAR_TEX_H = 32;
     public static final int GEAR_TILE  = 16;

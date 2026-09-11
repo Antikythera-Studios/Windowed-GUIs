@@ -82,7 +82,7 @@ public final class PreviewSnapshot
             Path out = pathFor(fqcn);
             Files.createDirectories(out.getParent());
             crop.writeToFile(out);
-            WindowedGuisMod.debug("[WG] preview saved for {} → {}", fqcn, out);
+            WindowedGuisMod.debug("[WG] preview saved for {} -> {}", fqcn, out);
         }
         catch (IOException ioe)
         {

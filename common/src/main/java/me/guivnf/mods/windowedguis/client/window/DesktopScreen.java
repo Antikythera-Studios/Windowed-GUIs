@@ -169,6 +169,22 @@ public class DesktopScreen extends Screen
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
             Minecraft.ON_OSX);
 
+        super.render(gg, mouseX, mouseY, partial);
+
+        if (!deferWindowLayer)
+        {
+            renderWindowLayer(gg, mouseX, mouseY, partial);
+        }
+    }
+
+    public static boolean deferWindowLayer = false;
+
+    public void renderWindowLayer(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    {
+        com.mojang.blaze3d.systems.RenderSystem.clear(
+            org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
+            Minecraft.ON_OSX);
+
         boolean taskbarCovers = Taskbar.wantsMouseAt(mouseX, mouseY);
         Window hovered = taskbarCovers ? null : topAt(mouseX, mouseY);
         boolean mouseInEmptyDesktop = !taskbarCovers && hovered == null;
@@ -254,6 +270,8 @@ public class DesktopScreen extends Screen
     public boolean mouseReleased(double mx, double my, int button)
     {
         if (Taskbar.mouseReleased(mx, my, button)) return true;
+        if (me.guivnf.mods.windowedguis.compat.ftblib.FtbLibSidebarCompat
+                .releaseGlobal(mx, my, button)) return true;
         if (focused != null && focused.mouseReleased(mx, my, button)) return true;
         return super.mouseReleased(mx, my, button);
     }
@@ -268,11 +286,11 @@ public class DesktopScreen extends Screen
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double delta)
+    public boolean mouseScrolled(double mx, double my, double dx, double delta)
     {
         Window hit = topAt(mx, my);
-        if (hit != null && hit.mouseScrolled(mx, my, delta)) return true;
-        return super.mouseScrolled(mx, my, delta);
+        if (hit != null && hit.mouseScrolled(mx, my, dx, delta)) return true;
+        return super.mouseScrolled(mx, my, dx, delta);
     }
 
     @Override

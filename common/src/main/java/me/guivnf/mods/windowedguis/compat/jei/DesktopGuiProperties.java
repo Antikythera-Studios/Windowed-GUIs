@@ -23,11 +23,11 @@ public final class DesktopGuiProperties implements IGuiProperties
         this.guiTop = Math.max(0, (screenH - GUI_H) / 2);
     }
 
-    @Override public Class<? extends Screen> getScreenClass() { return screenClass; }
-    @Override public int getGuiLeft() { return guiLeft; }
-    @Override public int getGuiTop() { return guiTop; }
-    @Override public int getGuiXSize() { return GUI_W; }
-    @Override public int getGuiYSize() { return GUI_H; }
-    @Override public int getScreenWidth() { return screenW; }
-    @Override public int getScreenHeight() { return screenH; }
+    @Override public Class<? extends Screen> screenClass() { return screenClass; }
+    @Override public int guiLeft() { return guiLeft; }
+    @Override public int guiTop() { return guiTop; }
+    @Override public int guiXSize() { return GUI_W; }
+    @Override public int guiYSize() { return GUI_H; }
+    @Override public int screenWidth() { return screenW; }
+    @Override public int screenHeight() { return screenH; }
 }
