@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - All open containers now share one server-side session with a single cursor and a single sync state, replacing the previous per-window tracking
   - Mods are supported through the regular container pipeline; the dedicated Sophisticated Core, FTB Library and Dark Mode Everywhere code is gone
   - Containers opened from an item in hand stay tied to that exact item while they are open
+  - "Hide Player Inv In Containers" closes each window with its own bottom border, whatever its texture looks like, and keeps the tabs and buttons at its sides within reach
   - The settings button moved to the left end of the taskbar
   - Players without the mod get regular container behaviour on servers that have it
   - The server and the client need the same version of the mod

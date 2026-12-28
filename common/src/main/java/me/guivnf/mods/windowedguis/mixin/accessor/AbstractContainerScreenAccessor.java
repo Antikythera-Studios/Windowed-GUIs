@@ -18,6 +18,12 @@ public interface AbstractContainerScreenAccessor
     @Accessor("imageHeight")
     int windowedguis$getImageHeight();
 
+    @Accessor("inventoryLabelY")
+    int windowedguis$getInventoryLabelY();
+
+    @Invoker("renderBg")
+    void windowedguis$renderBg(GuiGraphics gg, float partial, int mx, int my);
+
     @Accessor("leftPos")
     int windowedguis$getLeftPos();
 

@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -40,6 +41,11 @@ public final class InventoryProfilesCompat
     private static Method settingsTop;
     private static Method isVisible;
     private static Method contains;
+    private static Method getParts;
+    private static Method getX;
+    private static Method getY;
+    private static Method getWidth;
+    private static Method getHeight;
     private static Object profileLoader;
     private static Method getProfiles;
     private static boolean present = resolve();
@@ -74,6 +80,11 @@ public final class InventoryProfilesCompat
             Class<?> widget = Class.forName("org.anti_ad.mc.common.gui.widgets.Widget");
             isVisible = widget.getMethod("getVisible");
             contains = widget.getMethod("contains", int.class, int.class);
+            getParts = method(widget, "getChildren");
+            getX = widget.getMethod("getScreenX");
+            getY = widget.getMethod("getScreenY");
+            getWidth = widget.getMethod("getWidth");
+            getHeight = widget.getMethod("getHeight");
 
             Class<?> profiles = Class.forName("org.anti_ad.mc.ipnext.parser.ProfilesLoader");
             profileLoader = profiles.getField("INSTANCE").get(null);
@@ -173,6 +184,29 @@ public final class InventoryProfilesCompat
             failed(e);
             return false;
         }
+    }
+
+    public static List<Rect2i> partsOf(List<?> buttons)
+    {
+        if (!present || buttons == null) return List.of();
+        List<Rect2i> areas = new ArrayList<>();
+        try
+        {
+            for (Object button : buttons)
+            {
+                if (!(boolean) isVisible.invoke(button)) continue;
+                for (Object part : (Iterable<?>) getParts.invoke(button))
+                {
+                    if (!(boolean) isVisible.invoke(part)) continue;
+                    areas.add(new Rect2i((int) getX.invoke(part), (int) getY.invoke(part), (int) getWidth.invoke(part), (int) getHeight.invoke(part)));
+                }
+            }
+        }
+        catch (ReflectiveOperationException e)
+        {
+            failed(e);
+        }
+        return areas;
     }
 
     public static List<?> createDesktopButtons(AbstractContainerScreen<?> desktop)

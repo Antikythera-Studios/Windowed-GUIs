@@ -445,7 +445,7 @@ public final class Taskbar
         modelView.scale(s, s, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
-        WindowManager.beginRender(originX, py, s, WindowManager.UNCROPPED);
+        WindowManager.beginRender(originX, py, s);
         try
         {
             ScreenContext.runMenuOnly(w.activeTab(), () ->

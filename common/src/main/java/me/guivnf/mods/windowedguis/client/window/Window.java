@@ -21,9 +21,11 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +34,7 @@ import java.util.function.BooleanSupplier;
 public class Window
 {
     private static final int MAX_WIDGET_DEPTH = 4;
+    private static final int FAR_AWAY = -10000;
     private static final int MAX_CHROME_RISE = 40;
     static final int BTN = 9;
     static final int BTN_MARGIN = 3;
@@ -158,21 +161,10 @@ public class Window
     }
 
     private int naturalW() { return activeTab().naturalW; }
-    private int naturalH() { return activeTab().naturalH - cropAmount(); }
-
-    private static final int PLAYER_INV_SECTION_H = 83;
-
-    private boolean cropsInventory()
+    private int naturalH()
     {
-        return WindowedGuisConfig.hideInventoryInContainers && !activeTab().isPlayerInventory();
-    }
-
-    private int cropAmount()
-    {
-        if (!cropsInventory()) return 0;
-
-        int raw = activeTab().naturalH;
-        return Math.min(raw - 40, PLAYER_INV_SECTION_H);
+        InventoryCrop crop = activeTab().crop();
+        return crop == null ? activeTab().naturalH : crop.height();
     }
 
     public void initialize(Minecraft mc)
@@ -209,7 +201,28 @@ public class Window
     public int contentY() { return y; }
 
     private double childX(double mx) { return (mx - contentX()) / scale + activeTab().originX(); }
-    private double childY(double my) { return (my - contentY()) / scale; }
+
+    private int hiddenRowsAbove(double mx, double my)
+    {
+        double childY = childY(mx, my);
+        return childY == FAR_AWAY ? 0 : (int) Math.round(childY - (my - contentY()) / scale);
+    }
+
+    private double childY(double mx, double my)
+    {
+        double childY = (my - contentY()) / scale;
+        InventoryCrop crop = activeTab().crop();
+        if (crop == null) return childY;
+        double frameX = (mx - contentX()) / scale;
+        for (RaisedTabs tabs : activeTab().raisedTabs)
+        {
+            if (tabs.showsAt(frameX, childY)) return childY + tabs.distance();
+            if (tabs.covers(frameX, childY)) return FAR_AWAY;
+        }
+        if (!crop.spansColumn(frameX, naturalW())) return crop.hidesControlAt(childX(mx), childY) ? FAR_AWAY : childY;
+        if (crop.coversLabel(frameX, childY)) return crop.resume();
+        return childY >= crop.cut() ? childY + crop.removed() : childY;
+    }
 
     private static final int NUB_PAD = 3;
     private static final int NUB_W   = 3 * BTN + 2 * BTN_GAP + 2 * NUB_PAD;
@@ -432,9 +445,11 @@ public class Window
     {
         if (hitNaturalContent(mx, my)) return true;
         double cmx = childX(mx);
-        double cmy = childY(my);
+        double cmy = childY(mx, my);
         Tab tab = activeTab();
-        if (cropsInventory() && cmy >= naturalH() && cmy < tab.naturalH && mx >= contentX() && mx < contentX() + contentW()) return false;
+        InventoryCrop crop = tab.crop();
+        boolean belowFrame = my >= contentY() + contentH() && crop != null && crop.spansColumn((mx - contentX()) / scale, naturalW());
+        if (belowFrame) return false;
         return tab.ownsOutside(cmx, cmy) || childWidgetUnderCursor(mx, my);
     }
 
@@ -514,7 +529,7 @@ public class Window
     public boolean childWidgetUnderCursor(double mx, double my)
     {
         double cmx = childX(mx);
-        double cmy = childY(my);
+        double cmy = childY(mx, my);
         AbstractContainerScreen<?> child = getChild();
         AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) child;
         return acc.windowedguis$findSlot(cmx, cmy) != null || isWidgetUnder(child.children(), cmx, cmy, 0);
@@ -544,8 +559,7 @@ public class Window
         Minecraft mc = Minecraft.getInstance();
         if (activeTab().refit(mc)) clampToScreen(mc);
         activeTab().refreshProfileButtons();
-
-        boolean dimAsSource = WindowManager.isDragSource(this);
+        activeTab().updateCrop();
 
         if (hasMultipleTabs())
         {
@@ -560,31 +574,43 @@ public class Window
         RenderSystem.applyModelViewMatrix();
 
         int cmx = (int) Math.round(childX(mouseX));
-        int cmy = (int) Math.round(childY(mouseY));
+        int cmy = (int) Math.round(childY(mouseX, mouseY));
 
-        if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 0.5f);
+        dimAsDragSource();
 
-        WindowManager.beginRender(contentX() - activeTab().originX() * (double) scale, contentY(), scale,
-            cropsInventory() ? contentY() + contentH() : WindowManager.UNCROPPED);
+        InventoryCrop crop = activeTab().crop();
+        PixelArea visible = crop == null ? null
+            : framePixels(-InventoryCrop.FAR_OUT, crop.cut(), -InventoryCrop.FAR_OUT, InventoryCrop.FAR_OUT);
+        List<PixelArea> covered = crop == null ? List.of() : coveredAreas(crop);
+        boolean restoring = crop != null && (crop.seeThrough() || WindowManager.isDragSource(this));
+        if (restoring) SavedPixels.save(covered);
+        WindowManager.beginRender(contentX() - activeTab().originX() * (double) scale, contentY(), scale, visible);
 
+        List<Runnable> tooltips = List.of();
         try
         {
-            TrashSlotCompat.render(getChild(), () ->
-                ScreenContext.runMenuOnly(activeTab(), () ->
-                {
-                    InventoryProfilesCompat.showButtons(activeTab().profileButtons);
-                    WindowManager.getOrCreateDesktop().withFrameOf(getChild(),
-                        () -> getChild().render(gg, cmx, cmy, partial));
-                }));
+            if (crop == null) activeTab().render(gg, cmx, cmy, partial);
+            else tooltips = HeldTooltips.during(() -> activeTab().render(gg, cmx, cmy, partial));
         }
         finally
         {
-            InventoryProfilesCompat.showButtons(null);
             gg.flush();
             WindowManager.endRender();
-            if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        }
+
+        if (crop != null)
+        {
+            renderFrameParts(gg, crop, covered, restoring, partial);
+            renderSides(gg, crop, () -> HeldTooltips.during(() -> activeTab().render(gg, cmx, cmy, partial)));
+        }
+        if (!tooltips.isEmpty())
+        {
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            List<Runnable> held = tooltips;
+            renderPart(gg, null, 0, hiddenRowsAbove(mouseX, mouseY), () -> held.forEach(Runnable::run));
         }
 
         if (previewFramesUntilCapture > 0 && --previewFramesUntilCapture == 0)
@@ -603,6 +629,96 @@ public class Window
         if (optionsMenuOpen)
         {
             renderOptionsMenu(gg, mouseX, mouseY);
+        }
+    }
+
+    private void dimAsDragSource()
+    {
+        if (WindowManager.isDragSource(this)) RenderSystem.setShaderColor(1f, 1f, 1f, 0.5f);
+    }
+
+    private PixelArea framePixels(int top, int bottom, int left, int right)
+    {
+        double pixels = Minecraft.getInstance().getWindow().getGuiScale();
+        double perUnit = pixels * scale;
+        return new PixelArea((int) Math.round(contentX() * pixels + left * perUnit), (int) Math.round(contentY() * pixels + top * perUnit),
+            (int) Math.round(contentX() * pixels + right * perUnit), (int) Math.round(contentY() * pixels + bottom * perUnit));
+    }
+
+    private void renderSides(GuiGraphics gg, InventoryCrop crop, Runnable child)
+    {
+        for (SideArea area : activeTab().sideAreas)
+        {
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            renderPart(gg, framePixels(area.top(), area.bottom(), area.left(), area.right()), 0, 0, child);
+        }
+        for (RaisedTabs tabs : activeTab().raisedTabs)
+        {
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            PixelArea shown = framePixels(tabs.top() - tabs.distance(), tabs.bottom() - tabs.distance(), tabs.left(), tabs.right());
+            renderPart(gg, shown, 0, tabs.distance(), child);
+        }
+    }
+
+    private List<PixelArea> coveredAreas(InventoryCrop crop)
+    {
+        List<Rect2i> covered = new ArrayList<>(crop.labelAreas());
+        for (Rect2i button : InventoryProfilesCompat.partsOf(activeTab().profileButtons))
+        {
+            if (crop.cutsThrough(button)) covered.add(button);
+        }
+        return covered.stream().map(area -> framePixels(area.getY(), Math.min(crop.cut(), area.getY() + area.getHeight()),
+            area.getX(), area.getX() + area.getWidth())).toList();
+    }
+
+    private void renderBackground(GuiGraphics gg, InventoryCrop crop, float partial)
+    {
+        if (crop.drawnWhole()) HeldTooltips.during(() -> activeTab().render(gg, FAR_AWAY, FAR_AWAY, partial));
+        else ScreenContext.runMenuOnly(activeTab(), () ->
+            ((AbstractContainerScreenAccessor) getChild()).windowedguis$renderBg(gg, partial, FAR_AWAY, FAR_AWAY));
+    }
+
+    private void renderFrameParts(GuiGraphics gg, InventoryCrop crop, List<PixelArea> covered, boolean restoring, float partial)
+    {
+        Runnable background = () -> renderBackground(gg, crop, partial);
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        for (PixelArea area : covered)
+        {
+            if (restoring) SavedPixels.restore(area);
+            renderPart(gg, area, 0, 0, background);
+        }
+        if (!crop.hasOwnEdge()) return;
+        boolean stretched = crop.leftShift() != crop.rightShift();
+        int right = Math.max(naturalW(), crop.frame().end());
+        int split = stretched ? crop.split() : right;
+        int left = Math.min(0, crop.frame().start());
+        renderPart(gg, framePixels(crop.cut(), crop.height(), left, split), crop.leftShift(), crop.removed(), background);
+        if (!stretched) return;
+        renderPart(gg, framePixels(crop.cut(), crop.height(), split, right), crop.rightShift(), crop.removed(), background);
+    }
+
+    private void renderPart(GuiGraphics gg, PixelArea visible, int shift, int raise, Runnable content)
+    {
+        double originX = contentX() + (shift - activeTab().originX()) * (double) scale;
+        double originY = contentY() - raise * (double) scale;
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.translate(originX, originY, 0.0);
+        modelView.scale(scale, scale, 1.0f);
+        RenderSystem.applyModelViewMatrix();
+        WindowManager.beginRender(originX, originY, scale, visible);
+        dimAsDragSource();
+        try
+        {
+            content.run();
+        }
+        finally
+        {
+            gg.flush();
+            WindowManager.endRender();
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            modelView.popPose();
+            RenderSystem.applyModelViewMatrix();
         }
     }
 
@@ -992,7 +1108,7 @@ public class Window
     {
         promoteToActive();
         double cmx = childX(mx);
-        double cmy = childY(my);
+        double cmy = childY(mx, my);
         Tab tab = activeTab();
         AbstractContainerScreen<?> child = tab.child;
 
@@ -1051,7 +1167,7 @@ public class Window
     Slot findSlotAt(double mx, double my)
     {
         double cmx = childX(mx);
-        double cmy = childY(my);
+        double cmy = childY(mx, my);
         return ((AbstractContainerScreenAccessor) getChild()).windowedguis$findSlot(cmx, cmy);
     }
 
@@ -1091,7 +1207,7 @@ public class Window
             return true;
         }
         double cmx = childX(mx);
-        double cmy = childY(my);
+        double cmy = childY(mx, my);
         Tab tab = activeTab();
         if (tab == null) return false;
         promoteToActive();
@@ -1131,7 +1247,7 @@ public class Window
         }
         if (!isActive()) return false;
         double cmx = childX(mx);
-        double cmy = childY(my);
+        double cmy = childY(mx, my);
         Tab tab = activeTab();
         return withChild(tab, () -> ChildInput.mouseDragged(tab.child, cmx, cmy, button, dx / scale, dy / scale));
     }
@@ -1141,7 +1257,7 @@ public class Window
         if (hitContent(mx, my))
         {
             double cmx = childX(mx);
-            double cmy = childY(my);
+            double cmy = childY(mx, my);
             Tab tab = activeTab();
             promoteToActive();
             if (withChild(tab, () -> InventoryProfilesCompat.mouseScrolled(cmx, cmy, delta))) return true;
@@ -1191,10 +1307,10 @@ public class Window
         modelView.pushPose();
         modelView.translate(contentX(), contentY(), 0.0);
         modelView.scale(scale, scale, 1.0f);
-        modelView.translate(-activeTab().originX(), 0.0, 0.0);
+        modelView.translate(-activeTab().originX(), -hiddenRowsAbove(mouseX, mouseY), 0.0);
         RenderSystem.applyModelViewMatrix();
         int cmx = (int) Math.round(childX(mouseX));
-        int cmy = (int) Math.round(childY(mouseY));
+        int cmy = (int) Math.round(childY(mouseX, mouseY));
         Tab tab = activeTab();
         try
         {

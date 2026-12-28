@@ -9,8 +9,11 @@ import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.compat.IconRenderCompat;
 import me.guivnf.mods.windowedguis.compat.inventoryprofiles.InventoryProfilesCompat;
 import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
+import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -50,6 +53,11 @@ public final class Tab
     public int tintColor;
     private final boolean showsArmor;
     List<?> profileButtons;
+    List<RaisedTabs> raisedTabs = List.of();
+    List<SideArea> sideAreas = List.of();
+    private InventoryCrop crop;
+    private int cropLayout;
+    private boolean overlaid;
     private int trashSlotY = TrashSlotCompat.NOT_SHOWN;
 
     public Tab(AbstractContainerScreen<?> child, Object stateKey)
@@ -113,6 +121,57 @@ public final class Tab
     {
         return child instanceof CreativeModeInventoryScreen || child.getMenu() instanceof InventoryMenu
             || showsArmor && stateKey instanceof Class<?>;
+    }
+
+    InventoryCrop crop()
+    {
+        boolean wanted = WindowedGuisConfig.hideInventoryInContainers && initialized && !isPlayerInventory() && child.width == naturalW;
+        if (!wanted) return null;
+        int layout = layoutHash();
+        if (layout != cropLayout)
+        {
+            cropLayout = layout;
+            crop = InventoryCropFinder.find(child, naturalW, naturalH,
+                gg -> HeldTooltips.during(() -> render(gg, -InventoryCrop.FAR_OUT, -InventoryCrop.FAR_OUT, 0f)));
+        }
+        return overlaid ? null : crop;
+    }
+
+    void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    {
+        try
+        {
+            TrashSlotCompat.render(child, () ->
+                ScreenContext.runMenuOnly(this, () ->
+                {
+                    InventoryProfilesCompat.showButtons(profileButtons);
+                    WindowManager.getOrCreateDesktop().withFrameOf(child, () -> child.render(gg, mouseX, mouseY, partial));
+                }));
+        }
+        finally
+        {
+            InventoryProfilesCompat.showButtons(null);
+        }
+    }
+
+    void updateCrop()
+    {
+        overlaid = false;
+        InventoryCrop found = crop();
+        overlaid = found != null && found.isOverlaid(child);
+        raisedTabs = found == null || overlaid ? List.of() : RaisedTabs.find(child, found, naturalW);
+        sideAreas = found == null || overlaid ? List.of() : RaisedTabs.findUnmoved(child, found, raisedTabs);
+    }
+
+    private int layoutHash()
+    {
+        int hash = 31 * (31 * naturalW + naturalH) + WindowManager.textureVersion();
+        for (Slot slot : child.getMenu().slots) hash = 31 * hash + (slot.isActive() ? slot.x * 1009 + slot.y : 1);
+        for (GuiEventListener listener : child.children())
+        {
+            if (listener instanceof AbstractWidget widget && widget.visible) hash = 31 * hash + widget.getY() * 1009 + widget.getHeight();
+        }
+        return hash;
     }
 
     boolean refit(Minecraft mc)

@@ -17,6 +17,7 @@
     "BlockableEventLoopMixin",
     "ClientPacketListenerMixin",
     "CreativeModeInventoryScreenMixin",
+    "GuiGraphicsMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",

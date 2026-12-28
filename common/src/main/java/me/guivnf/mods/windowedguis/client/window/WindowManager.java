@@ -1,5 +1,6 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
@@ -11,6 +12,8 @@ import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.packs.resources.ReloadableResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,6 +33,8 @@ public final class WindowManager
     }
 
     private static DesktopScreen desktop;
+    private static boolean watchingTextures;
+    private static int textureVersion;
     private static LocalPlayer owner;
     private static boolean hideSent;
     private static boolean overDesktop = true;
@@ -156,12 +161,17 @@ public final class WindowManager
 
     public static boolean isRenderingInWindow() { return renderingInWindow; }
 
-    static final int UNCROPPED = -1;
+    static void beginRender(double originX, double originY, float scale)
+    {
+        beginRender(originX, originY, scale, null);
+    }
 
-    static void beginRender(double originX, double originY, float scale, int visibleBottom)
+    static void beginRender(double originX, double originY, float scale, PixelArea visible)
     {
         renderingInWindow = true;
-        WindowScissor.begin(originX, originY, scale, visibleBottom);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        WindowScissor.begin(originX, originY, scale, visible);
     }
 
     static void endRender()
@@ -272,9 +282,22 @@ public final class WindowManager
     {
         if (desktop == null)
         {
+            watchTextures();
             desktop = new DesktopScreen(Minecraft.getInstance().player);
         }
         return desktop;
+    }
+
+    private static void watchTextures()
+    {
+        if (watchingTextures || !(Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManager resources)) return;
+        watchingTextures = true;
+        resources.registerReloadListener((ResourceManagerReloadListener) reloaded -> textureVersion++);
+    }
+
+    static int textureVersion()
+    {
+        return textureVersion;
     }
 
     public static DesktopScreen getCurrentDesktopOrNull()
