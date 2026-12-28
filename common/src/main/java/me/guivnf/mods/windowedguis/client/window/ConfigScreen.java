@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -23,6 +24,7 @@ public class ConfigScreen extends Screen
     private static final int ROW_H = 22;
     private static final int VIEWPORT_TOP = 30;
 
+    private final Screen parent;
     private final List<AbstractWidget> scrollRows = new ArrayList<>();
     private int scrollRow = 0;
     private int maxScrollRow = 0;
@@ -32,7 +34,8 @@ public class ConfigScreen extends Screen
 
     public ConfigScreen(Screen parent)
     {
-        super(Component.literal("WindowedGuis Config"));
+        super(text("title"));
+        this.parent = parent;
     }
 
     @Override
@@ -44,53 +47,53 @@ public class ConfigScreen extends Screen
         int x = cx - w / 2;
 
         addRow(new IntSlider(x, 0, w, 20,
-            "Max Visible Tabs",
+            text("max_visible_tabs"),
             WindowedGuisConfig.maxVisibleTabs,
             WindowedGuisConfig.MIN_MAX_VISIBLE_TABS,
             WindowedGuisConfig.MAX_MAX_VISIBLE_TABS,
             v -> WindowedGuisConfig.maxVisibleTabs = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Hide Taskbar Entirely",
+            text("hide_taskbar"),
             () -> WindowedGuisConfig.hideTaskbar,
             v -> WindowedGuisConfig.hideTaskbar = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Show Options Button",
+            text("show_options_button"),
             () -> WindowedGuisConfig.showOptionsBtn,
             v -> WindowedGuisConfig.showOptionsBtn = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Show Minimize Button",
+            text("show_minimize_button"),
             () -> WindowedGuisConfig.showMinimizeBtn,
             v -> WindowedGuisConfig.showMinimizeBtn = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Show Close Button",
+            text("show_close_button"),
             () -> WindowedGuisConfig.showCloseBtn,
             v -> WindowedGuisConfig.showCloseBtn = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Chrome On Tab Row",
+            text("chrome_on_tab_row"),
             () -> WindowedGuisConfig.chromeOnTabRow,
             v -> WindowedGuisConfig.chromeOnTabRow = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Transparent Chrome Background",
+            text("transparent_chrome"),
             () -> WindowedGuisConfig.transparentChromeBg,
             v -> WindowedGuisConfig.transparentChromeBg = v));
 
         addRow(boolButton(x, 0, w, 20,
-            "Hide Player Inv In Containers",
+            text("hide_inventory"),
             () -> WindowedGuisConfig.hideInventoryInContainers,
             v -> WindowedGuisConfig.hideInventoryInContainers = v));
 
         addRow(McCompat.button(x, 0, w, 20,
-            Component.literal("Manage Screen Blacklist..."),
+            text("blacklist"),
             b -> minecraft.setScreen(new ScreenBlacklistScreen(this))));
 
         addRenderableWidget(McCompat.button(cx - 105, height - 30, 100, 20,
-            Component.literal("Reset Defaults"),
+            text("reset"),
             b -> {
                 WindowedGuisConfig.resetToDefaults();
 
@@ -98,7 +101,7 @@ public class ConfigScreen extends Screen
                 init();
             }));
         addRenderableWidget(McCompat.button(cx + 5, height - 30, 100, 20,
-            Component.literal("Done"),
+            CommonComponents.GUI_DONE,
             b -> onClose()));
 
         layoutRows();
@@ -140,8 +143,7 @@ public class ConfigScreen extends Screen
     public void onClose()
     {
         WindowedGuisConfig.save();
-
-        minecraft.setScreen(null);
+        minecraft.setScreen(parent);
     }
 
     @Override
@@ -231,7 +233,7 @@ public class ConfigScreen extends Screen
         gg.fill(sx, thumbY, sx + 6, thumbY + 1, 0xFFFFFFFF);
     }
 
-    private static Button boolButton(int x, int y, int w, int h, String label,
+    private static Button boolButton(int x, int y, int w, int h, Component label,
                                      BooleanSupplier get, Consumer<Boolean> set)
     {
         return McCompat.button(x, y, w, h, fmtBool(label, get.getAsBoolean()), b -> {
@@ -240,21 +242,27 @@ public class ConfigScreen extends Screen
             b.setMessage(fmtBool(label, nv));
         });
     }
-    private static Component fmtBool(String label, boolean v)
+
+    private static Component fmtBool(Component label, boolean v)
     {
-        return Component.literal(label + ": " + (v ? "ON" : "OFF"));
+        return CommonComponents.optionStatus(label, v);
+    }
+
+    private static Component text(String name)
+    {
+        return Component.translatable("windowedguis.config." + name);
     }
 
     private static final class IntSlider extends AbstractSliderButton
     {
-        private final String label;
+        private final Component label;
         private final int min, max;
         private final IntConsumer onChange;
 
-        IntSlider(int x, int y, int w, int h, String label, int initial,
+        IntSlider(int x, int y, int w, int h, Component label, int initial,
                   int min, int max, IntConsumer onChange)
         {
-            super(x, y, w, h, Component.literal(""),
+            super(x, y, w, h, Component.empty(),
                 (initial - min) / (double) Math.max(1, max - min));
             this.label = label;
             this.min = min;
@@ -271,7 +279,7 @@ public class ConfigScreen extends Screen
         @Override
         protected void updateMessage()
         {
-            setMessage(Component.literal(label + ": " + current()));
+            setMessage(CommonComponents.optionNameValue(label, Component.literal(Integer.toString(current()))));
         }
 
         @Override

@@ -9,6 +9,7 @@ import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -38,7 +39,7 @@ public class ScreenBlacklistScreen extends Screen
 
     public ScreenBlacklistScreen(Screen parent)
     {
-        super(Component.literal("Screen Blacklist"));
+        super(text("title"));
         this.parent = parent;
     }
 
@@ -53,7 +54,7 @@ public class ScreenBlacklistScreen extends Screen
 
         addRenderableWidget(McCompat.button(
             width / 2 - 50, height - 26, 100, 20,
-            Component.literal("Done"),
+            CommonComponents.GUI_DONE,
             b -> onClose()));
 
         recomputeScrollLimit();
@@ -134,7 +135,7 @@ public class ScreenBlacklistScreen extends Screen
         renderBackground(gg);
         gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
         gg.drawCenteredString( font,
-            Component.literal(rows.size() + " known screens - toggle to keep windowing off"),
+            Component.translatable("windowedguis.blacklist.known", rows.size()),
             width / 2, 24, 0xFFAAAAAA);
 
         int listTop = LIST_TOP;
@@ -172,6 +173,7 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderRowsClipped(GuiGraphics gg, int mouseX, int mouseY, int listTop, int listBot)
     {
+        gg.enableScissor(0, listTop, width, listBot);
         for (int i = 0; i < rows.size(); i++)
         {
             int rowY = listTop + i * ROW_H - scrollY;
@@ -179,6 +181,7 @@ public class ScreenBlacklistScreen extends Screen
             if (rowY >= listBot) break;
             renderRow(gg, rows.get(i), rowY, mouseX, mouseY);
         }
+        gg.disableScissor();
     }
 
     private void renderRow(GuiGraphics gg, Row r, int rowY, int mouseX, int mouseY)
@@ -195,11 +198,11 @@ public class ScreenBlacklistScreen extends Screen
         gg.drawString(font, shortPkg(r.entry.fqcn), textX, rowY + 32, 0xFFAAAAAA, false);
         if (r.entry.blacklisted)
         {
-            gg.drawString(font, "windowing off", textX, rowY + 48, 0xFFFF8080, false);
+            gg.drawString(font, text("off"), textX, rowY + 48, 0xFFFF8080, false);
         }
         else
         {
-            gg.drawString(font, "windowed (default)", textX, rowY + 48, 0xFF80FF80, false);
+            gg.drawString(font, text("on"), textX, rowY + 48, 0xFF80FF80, false);
         }
 
         int cx = checkboxX();
@@ -216,7 +219,7 @@ public class ScreenBlacklistScreen extends Screen
         {
             gg.fill(cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
         }
-        gg.drawString(font, "block", cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
+        gg.drawString(font, text("block"), cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
 
         if (r.hasThumb())
         {
@@ -226,7 +229,7 @@ public class ScreenBlacklistScreen extends Screen
                           && mouseY >= by && mouseY < by + recaptureBtnH();
             gg.fill(bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
                 bHover ? 0xFF505060 : 0xFF303038);
-            String label = "Recapture";
+            Component label = text("recapture");
             int lw = font.width(label);
             gg.drawString(font, label, bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2, 0xFFFFFFFF, false);
         }
@@ -240,10 +243,10 @@ public class ScreenBlacklistScreen extends Screen
         ResourceLocation tex = r.getOrLoadThumb();
         if (tex == null)
         {
-            String s = "no preview";
+            Component s = text("no_preview");
             int sw = font.width(s);
             gg.drawString(font, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888, false);
-            String s2 = "open it once";
+            Component s2 = text("open_once");
             int s2w = font.width(s2);
             gg.drawString(font, s2, x + (THUMB_W - s2w) / 2, y + (THUMB_H - 8) / 2 + 12, 0xFF555555, false);
             return;
@@ -276,8 +279,12 @@ public class ScreenBlacklistScreen extends Screen
     @Override
     public void onClose()
     {
-        if (minecraft != null) minecraft.setScreen(parent);
-        else if (minecraft != null) minecraft.setScreen(null);
+        minecraft.setScreen(parent);
+    }
+
+    private static Component text(String name)
+    {
+        return Component.translatable("windowedguis.blacklist." + name);
     }
 
     private static final Map<String, ResourceLocation> ROW_THUMBS = new HashMap<>();

@@ -15,8 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - REI and EMI move out of the way of the taskbar and follow its height, like JEI already did
   - Inventory Profiles Next buttons in every window, each acting on its own container
   - A tray at the right end of the taskbar for buttons that other mods attach to every container, such as the Mindful Darkness theme switch and the Inventory Profiles Next settings
+  - Every text of the mod can be translated
 
 ### Changed
+  - New windows open next to the ones already on screen instead of on top of them
+  - A window near the left edge moves aside while its recipe book is open, and returns when the book closes
   - All open containers now share one server-side session with a single cursor and a single sync state, replacing the previous per-window tracking
   - Mods are supported through the regular container pipeline; the dedicated Sophisticated Core, FTB Library and Dark Mode Everywhere code is gone
   - Containers opened from an item in hand stay tied to that exact item while they are open
@@ -50,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - JEI drawing a second item list next to a window
   - The empty Inventory Profiles Next profile bar covering the hotbar when there are no profiles
   - A container opened from the world right after clicking inside a window replacing that window
+  - Tooltips running off the screen in windows that are moved or scaled
+  - Taskbar previews showing the player inventory while it is hidden in containers
+  - The options button of a window reopening its menu instead of closing it
+  - Leaving the settings screen hiding every window instead of returning to them
+  - The screen blacklist drawing its rows over the button below the list
 
 ## 20.1.0 - 2026-09-03
 

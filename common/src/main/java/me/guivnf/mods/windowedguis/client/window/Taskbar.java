@@ -1,9 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
-import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -404,10 +402,8 @@ public final class Taskbar
     private static void renderPreview(GuiGraphics gg, Group g, int rowIndex)
     {
         Window w = g.windows.get(rowIndex);
-        AbstractContainerScreen<?> child = w.getChild();
-        AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) child;
-        int natW = acc.windowedguis$getImageWidth();
-        int natH = acc.windowedguis$getImageHeight();
+        int natW = w.naturalW();
+        int natH = w.naturalH();
         if (natW <= 0 || natH <= 0) return;
 
         float s = Math.min((float) PREVIEW_MAX_W / natW, (float) PREVIEW_MAX_H / natH);
@@ -432,33 +428,10 @@ public final class Taskbar
         if (py + actualH > screenH - 2) py = screenH - 2 - actualH;
         if (py < HEIGHT + 1) py = HEIGHT + 1;
 
-        gg.fill(px - 1, py - 1, px + actualW + 1, py + actualH + 1, 0xFFAAAAAA);
-        gg.fill(px, py, px + actualW, py + actualH, 0xFF101010);
-
         RenderSystem.clear(
             GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
-        double originX = px - w.activeTab().originX() * (double) s;
-        modelView.translate(originX, py, 0.0);
-        modelView.scale(s, s, 1.0f);
-        RenderSystem.applyModelViewMatrix();
-
-        WindowManager.beginRender(originX, py, s);
-        try
-        {
-            ScreenContext.runMenuOnly(w.activeTab(), () ->
-                WindowManager.getOrCreateDesktop().withFrameOf(child, () -> child.render(gg, -1, -1, 0f)));
-        }
-        finally
-        {
-            gg.flush();
-            WindowManager.endRender();
-            modelView.popPose();
-            RenderSystem.applyModelViewMatrix();
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        }
+        w.renderPreview(gg, px, py, s);
     }
 
     private static int xBtnX(int xOffset) { return xOffset + entryWidth() - xBtnSize() - 1; }
