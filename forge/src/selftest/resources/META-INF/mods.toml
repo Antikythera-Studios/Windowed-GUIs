@@ -1,8 +1,0 @@
-modLoader = "javafml"
-loaderVersion = "[47,)"
-license = "All Rights Reserved"
-
-[[mods]]
-    modId = "windowedguis_selftest"
-    version = "1.0"
-    displayName = "WindowedGuis Selftest"
