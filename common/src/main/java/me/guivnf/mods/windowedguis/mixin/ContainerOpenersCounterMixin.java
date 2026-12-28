@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.mixin;
 
-import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
+import me.guivnf.mods.windowedguis.server.MenuSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,56 +15,40 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Map;
-
 @Mixin(ContainerOpenersCounter.class)
 public abstract class ContainerOpenersCounterMixin
 {
     @Shadow protected abstract boolean isOwnContainer(Player player);
 
     @Inject(method = "getOpenCount", at = @At("RETURN"), cancellable = true)
-    private void windowedguis$countTrackedViewers(Level level, BlockPos pos,
-                                                   CallbackInfoReturnable<Integer> cir)
+    private void windowedguis$countWindowViewers(Level level, BlockPos pos, CallbackInfoReturnable<Integer> cir)
     {
-        try
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        int viewers = 0;
+        for (ServerPlayer player : serverLevel.players())
         {
-            if (!(level instanceof ServerLevel sl)) return;
-            int viewers = 0;
-            for (ServerPlayer sp : sl.players())
-            {
-                if (windowedguis$playerViews(sp)) viewers++;
-            }
-            int vanilla = cir.getReturnValue();
-            if (viewers > vanilla)
-            {
-                cir.setReturnValue(viewers);
-            }
+            if (windowedguis$isViewing(player)) viewers++;
         }
-        catch (Throwable ignored) {}
+        if (viewers > cir.getReturnValue()) cir.setReturnValue(viewers);
     }
 
     @Unique
-    private boolean windowedguis$playerViews(ServerPlayer sp)
+    private boolean windowedguis$isViewing(ServerPlayer player)
     {
-
-        if (this.isOwnContainer(sp)) return true;
-
-        Map<Integer, AbstractContainerMenu> menus = ServerMenuTracker.get(sp);
-        if (menus == null || menus.isEmpty()) return false;
-        AbstractContainerMenu saved = sp.containerMenu;
+        if (isOwnContainer(player)) return true;
+        AbstractContainerMenu active = player.containerMenu;
         try
         {
-            for (AbstractContainerMenu m : menus.values())
+            for (AbstractContainerMenu menu : MenuSession.of(player).menus())
             {
-                if (m == saved) continue;
-                sp.containerMenu = m;
-                if (this.isOwnContainer(sp)) return true;
+                player.containerMenu = menu;
+                if (isOwnContainer(player)) return true;
             }
+            return false;
         }
         finally
         {
-            sp.containerMenu = saved;
+            player.containerMenu = active;
         }
-        return false;
     }
 }

@@ -1,5 +1,11 @@
 package me.guivnf.mods.windowedguis;
 
+import dev.architectury.event.events.client.ClientTickEvent;
+import me.guivnf.mods.windowedguis.client.window.WindowManager;
+import me.guivnf.mods.windowedguis.client.window.WindowStatePersistence;
+import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
+import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
+import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,16 +24,15 @@ public class WindowedGuisMod
 
     public static void init()
     {
-        me.guivnf.mods.windowedguis.net.WindowedGuisNet.register();
-        me.guivnf.mods.windowedguis.config.WindowedGuisServerConfig.load();
-        dev.architectury.event.events.common.PlayerEvent.PLAYER_QUIT.register(
-            player -> me.guivnf.mods.windowedguis.server.ServerMenuTracker.clear(player.getUUID()));
+        WindowedGuisNet.register();
     }
 
     public static void clientInit()
     {
-        me.guivnf.mods.windowedguis.config.WindowedGuisConfig.load();
-        me.guivnf.mods.windowedguis.config.ScreenBlacklist.load();
-        me.guivnf.mods.windowedguis.client.window.WindowStatePersistence.load();
+        WindowedGuisNet.registerClient();
+        WindowedGuisConfig.load();
+        ScreenBlacklist.load();
+        WindowStatePersistence.load();
+        ClientTickEvent.CLIENT_POST.register(WindowManager::tick);
     }
 }

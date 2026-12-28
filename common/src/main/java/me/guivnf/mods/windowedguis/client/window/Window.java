@@ -1,26 +1,38 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import me.guivnf.mods.windowedguis.compat.McCompat;
-
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
+import me.guivnf.mods.windowedguis.compat.inventoryprofiles.InventoryProfilesCompat;
+import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
+import me.guivnf.mods.windowedguis.config.PreviewSnapshot;
+import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
+import me.guivnf.mods.windowedguis.mixin.accessor.CreativeModeInventoryScreenAccessor;
+import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class Window
 {
+    private static final int MAX_WIDGET_DEPTH = 4;
+    private static final int MAX_CHROME_RISE = 40;
     static final int BTN = 9;
     static final int BTN_MARGIN = 3;
     static final int BTN_GAP = 2;
@@ -28,13 +40,11 @@ public class Window
     static final float MAX_SCALE = 3.0f;
 
     static final int TAB_STRIP_H = 14;
-    static final int TAB_MIN_W = 22;
-    static final int TAB_GAP = 1;
     static final int DETACH_THRESHOLD = 12;
     static final int TAB_ARROW_W = 10;
 
     public static int maxVisibleTabs() {
-        return me.guivnf.mods.windowedguis.config.WindowedGuisConfig.maxVisibleTabs;
+        return WindowedGuisConfig.maxVisibleTabs;
     }
 
     private static final int DD_W = 90;
@@ -48,6 +58,14 @@ public class Window
     private static final int DD_ROW_H = 13;
     private static final int DD_LABEL_W = 22;
     private static final int DD_VALUE_W = 22;
+    private static final int PIN_ROW = 1;
+    private static final int CLEAR_ROW = 2;
+    private static final int CHROME_ROW = 3;
+    private static final int TAB_COLOR_ROW = 4;
+    private static final int TRASH_ROW = 5;
+    private static final WindowIcons.Arrow[] NUDGE_ARROWS = {
+        WindowIcons.Arrow.LEFT, WindowIcons.Arrow.RIGHT, WindowIcons.Arrow.UP, WindowIcons.Arrow.DOWN
+    };
 
     private enum DragMode { NONE, MOVE, TAB_GRAB }
 
@@ -64,13 +82,12 @@ public class Window
     private double dragOffX;
     private double dragOffY;
 
-    private int tabGrabIndex = -1;
+    private Tab grabbedTab;
     private double tabGrabStartMx;
     private double tabGrabStartMy;
 
     private boolean pinned;
     private boolean minimized;
-    private boolean pendingMove;
     private boolean optionsMenuOpen;
     private int optionsMenuOffX;
     private int optionsMenuOffY;
@@ -97,36 +114,17 @@ public class Window
         this.tabs.add(firstTab);
     }
 
-    public void replaceActiveTab(AbstractContainerScreen<?> newChild, net.minecraft.client.Minecraft mc)
+    void replaceTab(int index, AbstractContainerScreen<?> newChild, Minecraft mc)
     {
-        Tab old = activeTab();
-        if (old == null) return;
-
-        int oldId = -1;
-        try
-        {
-            AbstractContainerMenu oldMenu = old.child.getMenu();
-            if (oldMenu != null && oldMenu.containerId > 0
-                && oldMenu != net.minecraft.client.Minecraft.getInstance().player.inventoryMenu)
-            {
-                oldId = oldMenu.containerId;
-            }
-        }
-        catch (Throwable ignored) {}
-
+        Tab old = tabs.get(index);
         Tab fresh = new Tab(newChild, old.stateKey);
-        tabs.set(activeIndex, fresh);
-        try { fresh.initOnce(mc); }
-        catch (Throwable ignored) {}
+        tabs.set(index, fresh);
+        fresh.initOnce(mc);
 
-        if (oldId > 0)
-        {
-            try
-            {
-                me.guivnf.mods.windowedguis.net.WindowedGuisNet.sendDropTracked(oldId);
-            }
-            catch (Throwable ignored) {}
-        }
+        AbstractContainerMenu oldMenu = old.child.getMenu();
+        boolean menuReplaced = oldMenu != newChild.getMenu();
+        old.removeChild();
+        if (menuReplaced && oldMenu.containerId != 0) WindowedGuisNet.sendCloseWindow(oldMenu.containerId);
     }
 
     public Tab activeTab()
@@ -153,7 +151,7 @@ public class Window
     {
         for (Tab t : tabs)
         {
-            if (t.child instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
+            if (t.child instanceof CreativeModeInventoryScreen)
                 return true;
         }
         return false;
@@ -166,12 +164,7 @@ public class Window
 
     private boolean cropsInventory()
     {
-        if (!me.guivnf.mods.windowedguis.config.WindowedGuisConfig.hideInventoryInContainers)
-            return false;
-        AbstractContainerScreen<?> c = getChild();
-        if (c instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) return false;
-        if (c instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) return false;
-        return true;
+        return WindowedGuisConfig.hideInventoryInContainers && !activeTab().isPlayerInventory();
     }
 
     private int cropAmount()
@@ -180,21 +173,6 @@ public class Window
 
         int raw = activeTab().naturalH;
         return Math.min(raw - 40, PLAYER_INV_SECTION_H);
-    }
-
-    private boolean windowedguis$enableContentScissor()
-    {
-        if (!cropsInventory()) return false;
-        Minecraft mc = Minecraft.getInstance();
-        double guiScale = mc.getWindow().getGuiScale();
-        int screenH = mc.getWindow().getHeight();
-        int physX = (int) Math.floor(contentX() * guiScale);
-        int physY = (int) Math.floor(screenH - (contentY() + contentH()) * guiScale);
-        int physW = (int) Math.ceil(contentW() * guiScale);
-        int physH = (int) Math.ceil(contentH() * guiScale);
-        com.mojang.blaze3d.platform.GlStateManager._enableScissorTest();
-        com.mojang.blaze3d.platform.GlStateManager._scissorBox(physX, physY, physW, physH);
-        return true;
     }
 
     public void initialize(Minecraft mc)
@@ -230,41 +208,8 @@ public class Window
     public int contentX() { return x; }
     public int contentY() { return y; }
 
-    private int extraHitTop()
-    {
-        int tabH = hasMultipleTabs() ? TAB_STRIP_H : 0;
-
-        int nubExtTop = Math.max(0, -nNubY());
-
-        Tab t = activeTab();
-        int widgetExt = (t != null && t.extentTop > 0) ? t.extentTop : 0;
-        int total = Math.max(nubExtTop, tabH + widgetExt);
-        return Math.round(total * scale);
-    }
-    private int extraHitBottom()
-    {
-
-        int nubExtBottom = Math.max(0, (nNubY() + NUB_H) - naturalH());
-        Tab t = activeTab();
-        int widgetExt = (t != null && t.extentBottom > 0) ? t.extentBottom : 0;
-        return Math.round(Math.max(nubExtBottom, widgetExt) * scale);
-    }
-    private int extraHitLeft()
-    {
-
-        Tab t = activeTab();
-        int widgetExt = (t != null && t.extentLeft > 0) ? t.extentLeft : 0;
-        int nubExtLeft = Math.max(0, -nNubX());
-        return Math.round(Math.max(widgetExt, nubExtLeft) * scale);
-    }
-    private int extraHitRight()
-    {
-
-        Tab t = activeTab();
-        int widgetExt = (t != null && t.extentRight > 0) ? t.extentRight : 0;
-        int nubExtRight = Math.max(0, (nNubX() + NUB_W) - naturalW());
-        return Math.round(Math.max(widgetExt, nubExtRight) * scale);
-    }
+    private double childX(double mx) { return (mx - contentX()) / scale + activeTab().originX(); }
+    private double childY(double my) { return (my - contentY()) / scale; }
 
     private static final int NUB_PAD = 3;
     private static final int NUB_W   = 3 * BTN + 2 * BTN_GAP + 2 * NUB_PAD;
@@ -273,7 +218,7 @@ public class Window
     private boolean chromeOnTabRow()
     {
         return hasMultipleTabs()
-            && me.guivnf.mods.windowedguis.config.WindowedGuisConfig.chromeOnTabRow;
+            && WindowedGuisConfig.chromeOnTabRow;
     }
 
     private int chromeAttachY()
@@ -312,11 +257,10 @@ public class Window
     private int nCloseBtnY()   { return nNubY() + NUB_PAD; }
 
     private int optionsBtnX() { return x + (int) Math.round(nOptionsBtnX() * scale); }
-    private int optionsBtnY() { return y + (int) Math.round(nOptionsBtnY() * scale); }
 
     public boolean hitMinimizeBtn(double mx, double my)
     {
-        if (!me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showMinimizeBtn) return false;
+        if (!WindowedGuisConfig.showMinimizeBtn) return false;
         double mxX = x + nMinBtnX() * scale;
         double myY = y + nMinBtnY() * scale;
         double s = BTN * scale;
@@ -326,19 +270,14 @@ public class Window
     public boolean isMinimized() { return minimized; }
     public void setMinimized(boolean v) { minimized = v; }
 
-    public ItemStack getTaskbarIcon()
-    {
-        return activeTab().taskbarIcon();
-    }
-
-    public void renderTaskbarIcon(net.minecraft.client.gui.GuiGraphics gg, int x, int y, int size)
+    public void renderTaskbarIcon(GuiGraphics gg, int x, int y, int size)
     {
         activeTab().renderIcon(gg, x, y, size);
     }
 
     public boolean hitCloseBtn(double mx, double my)
     {
-        if (!me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showCloseBtn) return false;
+        if (!WindowedGuisConfig.showCloseBtn) return false;
         double cx = x + nCloseBtnX() * scale;
         double cy = y + nCloseBtnY() * scale;
         double s = BTN * scale;
@@ -347,7 +286,7 @@ public class Window
 
     public boolean hitOptionsBtn(double mx, double my)
     {
-        if (!me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showOptionsBtn) return false;
+        if (!WindowedGuisConfig.showOptionsBtn) return false;
         double rx = x + nOptionsBtnX() * scale;
         double ry = y + nOptionsBtnY() * scale;
         double s = BTN * scale;
@@ -361,8 +300,7 @@ public class Window
     private int ddSliderW() { return DD_W - 2 * DD_PAD - DD_LABEL_W - DD_VALUE_W; }
     private int ddSliderY() { return ddY() + DD_PAD + 5; }
 
-    private int ddPinRowY() { return ddY() + DD_PAD + DD_ROW_H; }
-    private int ddClearRowY() { return ddY() + DD_PAD + 2 * DD_ROW_H; }
+    private int ddRowY(int row) { return ddY() + DD_PAD + row * DD_ROW_H; }
 
     public boolean hitOptionsMenu(double mx, double my)
     {
@@ -380,7 +318,7 @@ public class Window
     {
         if (!optionsMenuOpen) return false;
         int px = ddX() + DD_PAD;
-        int py = ddPinRowY() + (DD_ROW_H - BTN) / 2;
+        int py = ddRowY(PIN_ROW) + (DD_ROW_H - BTN) / 2;
         return mx >= px && mx < px + DD_W - 2 * DD_PAD
             && my >= py && my < py + BTN;
     }
@@ -388,28 +326,21 @@ public class Window
     {
         if (!optionsMenuOpen) return false;
         int cx = ddX() + DD_PAD;
-        int cy = ddClearRowY() + 1;
+        int cy = ddRowY(CLEAR_ROW) + 1;
         return mx >= cx && mx < cx + DD_W - 2 * DD_PAD
             && my >= cy && my < cy + 10;
     }
 
     private boolean hasTrashRow()
     {
-        return getChild() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
-            && me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat.isPresent();
+        return getChild() instanceof InventoryScreen
+            && TrashSlotCompat.isPresent();
     }
 
     private int ddH()
     {
-
         return DD_H_BASE + DD_ROW_H + (hasTrashRow() ? DD_ROW_H : 0);
     }
-
-    private int ddChromeRowY(int i) { return ddY() + DD_PAD + (3 + i) * DD_ROW_H; }
-
-    private int ddTabColorRowY() { return ddY() + DD_PAD + 4 * DD_ROW_H; }
-
-    private int ddTrashRowY() { return ddY() + DD_PAD + 5 * DD_ROW_H; }
 
     private static final int[] TAB_TINT_PALETTE = {
         0xFFFFFFFF,
@@ -435,7 +366,7 @@ public class Window
     private int hitDDTabColorSwatch(double mx, double my)
     {
         if (!optionsMenuOpen) return -1;
-        int rowY = ddTabColorRowY();
+        int rowY = ddRowY(TAB_COLOR_ROW);
         int top = rowY + (DD_ROW_H - SWATCH_H) / 2;
         int bot = top + SWATCH_H;
         if (my < top || my >= bot) return -1;
@@ -446,40 +377,21 @@ public class Window
         }
         return -1;
     }
-    private int ddTrashArrowX(int a)
-    {
-        return ddX() + DD_PAD + CHROME_LABEL_W + a * CHROME_ARROW_W;
-    }
-    private int hitDDTrashArrow(double mx, double my)
-    {
-        if (!optionsMenuOpen || !hasTrashRow()) return -1;
-        int rowY = ddTrashRowY();
-        int top = rowY + (DD_ROW_H - CHROME_ARROW_H) / 2;
-        int bot = top + CHROME_ARROW_H;
-        if (my < top || my >= bot) return -1;
-        for (int a = 0; a < 4; a++)
-        {
-            int ax = ddTrashArrowX(a);
-            if (mx >= ax && mx < ax + CHROME_ARROW_W) return a;
-        }
-        return -1;
-    }
-
-    private int ddChromeArrowX(int a)
+    private int ddArrowX(int a)
     {
         return ddX() + DD_PAD + CHROME_LABEL_W + a * CHROME_ARROW_W;
     }
 
-    private int hitDDChromeArrow(double mx, double my, int rowIdx)
+    private int hitDDArrow(double mx, double my, int row)
     {
         if (!optionsMenuOpen) return -1;
-        int rowY = ddChromeRowY(rowIdx);
+        int rowY = ddRowY(row);
         int top = rowY + (DD_ROW_H - CHROME_ARROW_H) / 2;
         int bot = top + CHROME_ARROW_H;
         if (my < top || my >= bot) return -1;
         for (int a = 0; a < 4; a++)
         {
-            int ax = ddChromeArrowX(a);
+            int ax = ddArrowX(a);
             if (mx >= ax && mx < ax + CHROME_ARROW_W) return a;
         }
         return -1;
@@ -518,8 +430,29 @@ public class Window
 
     public boolean hitContent(double mx, double my)
     {
-        return mx >= contentX() - extraHitLeft() && mx < contentX() + contentW() + extraHitRight()
-            && my >= contentY() - extraHitTop() && my < contentY() + contentH() + extraHitBottom();
+        if (hitNaturalContent(mx, my)) return true;
+        double cmx = childX(mx);
+        double cmy = childY(my);
+        Tab tab = activeTab();
+        if (cropsInventory() && cmy >= naturalH() && cmy < tab.naturalH && mx >= contentX() && mx < contentX() + contentW()) return false;
+        return tab.ownsOutside(cmx, cmy) || childWidgetUnderCursor(mx, my);
+    }
+
+    boolean hitFrame(double mx, double my)
+    {
+        return mx >= x && mx < x + outerWidth() && my >= frameTop() && my < y + outerHeight();
+    }
+
+    private int frameTop()
+    {
+        return hasMultipleTabs() ? tabStripY() : y;
+    }
+
+    private boolean hitNub(double mx, double my)
+    {
+        double nx = x + nNubX() * scale;
+        double ny = y + nNubY() * scale;
+        return mx >= nx && mx < nx + NUB_W * scale && my >= ny && my < ny + NUB_H * scale;
     }
 
     public boolean hitNaturalContent(double mx, double my)
@@ -528,36 +461,10 @@ public class Window
             && my >= contentY() && my < contentY() + contentH();
     }
 
-    public boolean hitChrome(double mx, double my)
-    {
-        if (hitCloseBtn(mx, my) || hitOptionsBtn(mx, my) || hitMinimizeBtn(mx, my)) return true;
-        if (optionsMenuOpen && hitOptionsMenu(mx, my)) return true;
-        if (hasMultipleTabs())
-        {
-            if (hitTab(mx, my) >= 0) return true;
-            if (hitTabLeftArrow(mx, my) || hitTabRightArrow(mx, my)) return true;
-        }
-        return false;
-    }
-
     public boolean hitWindow(double mx, double my)
     {
-        boolean base = mx >= x - extraHitLeft() && mx < x + outerWidth() + extraHitRight()
-            && my >= y - extraHitTop() && my < y + outerHeight() + extraHitBottom();
-        if (base) return true;
-
-        if (hitOptionsMenu(mx, my)) return true;
-
-        int near = NEAR_ZONE_PX;
-        if (mx >= x - near && mx < x + outerWidth() + near
-            && my >= y - near && my < y + outerHeight() + near)
-        {
-            return childWidgetUnderCursor(mx, my);
-        }
-        return false;
+        return hitFrame(mx, my) || hitNub(mx, my) || hitOptionsMenu(mx, my) || hitContent(mx, my);
     }
-
-    private static final int NEAR_ZONE_PX = 64;
 
     public boolean isActive()
     {
@@ -576,20 +483,6 @@ public class Window
     private int nTabStart(int v) { return nTabStripLeftEdge() + (int) Math.round(v * nTabSpan()); }
 
     private int nTabWidthAt(int v) { return nTabStart(v + 1) - nTabStart(v); }
-
-    private int tabX(int i)
-    {
-        int viz = i - tabScrollIndex;
-        if (viz < 0 || viz >= visibleTabCount()) return Integer.MIN_VALUE / 2;
-        return x + (int) Math.round(nTabStart(viz) * scale);
-    }
-
-    private int tabWidthAt(int i)
-    {
-        int viz = i - tabScrollIndex;
-        if (viz < 0 || viz >= visibleTabCount()) return 0;
-        return Math.max(1, (int) Math.round(nTabWidthAt(viz) * scale));
-    }
 
     public int hitTab(double mx, double my)
     {
@@ -620,42 +513,21 @@ public class Window
 
     public boolean childWidgetUnderCursor(double mx, double my)
     {
-        double cmx = (mx - contentX()) / scale;
-        double cmy = (my - contentY()) / scale;
+        double cmx = childX(mx);
+        double cmy = childY(my);
         AbstractContainerScreen<?> child = getChild();
         AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) child;
-        try
-        {
-            Slot s = acc.windowedguis$findSlot(cmx, cmy);
-            if (s != null) return true;
-        }
-        catch (Throwable ignored) {}
-        if (windowedguis$widgetUnderRecursive(child.children(), cmx, cmy, 0)) return true;
-        return false;
+        return acc.windowedguis$findSlot(cmx, cmy) != null || isWidgetUnder(child.children(), cmx, cmy, 0);
     }
 
-    private boolean windowedguis$widgetUnderRecursive(
-        java.util.List<? extends GuiEventListener> listeners,
-        double cmx, double cmy, int depth)
+    private static boolean isWidgetUnder(List<? extends GuiEventListener> listeners, double cmx, double cmy, int depth)
     {
-        if (depth > 4 || listeners == null) return false;
+        if (depth > MAX_WIDGET_DEPTH) return false;
         for (GuiEventListener listener : listeners)
         {
-            try
-            {
-                if (listener.isMouseOver(cmx, cmy)) return true;
-            }
-            catch (Throwable ignored) {}
-            if (listener instanceof net.minecraft.client.gui.components.events.ContainerEventHandler ceh
-                && !(listener instanceof net.minecraft.client.gui.screens.Screen))
-            {
-                try
-                {
-                    if (windowedguis$widgetUnderRecursive(ceh.children(), cmx, cmy, depth + 1))
-                        return true;
-                }
-                catch (Throwable ignored) {}
-            }
+            if (listener.isMouseOver(cmx, cmy)) return true;
+            if (listener instanceof ContainerEventHandler group && !(listener instanceof Screen)
+                && isWidgetUnder(group.children(), cmx, cmy, depth + 1)) return true;
         }
         return false;
     }
@@ -669,19 +541,11 @@ public class Window
     {
         if (!initialized || closed) return;
 
-        Tab atRef = activeTab();
-        if (atRef != null) atRef.recomputeExtents();
+        Minecraft mc = Minecraft.getInstance();
+        if (activeTab().refit(mc)) clampToScreen(mc);
+        activeTab().refreshProfileButtons();
 
         boolean dimAsSource = WindowManager.isDragSource(this);
-        boolean highlightAsTarget = WindowManager.isDragTarget(this);
-
-        if (highlightAsTarget)
-        {
-            gg.fill(
-                x - extraHitLeft() - 2, y - extraHitTop() - 2,
-                x + outerWidth() + extraHitRight() + 2, y + outerHeight() + extraHitBottom() + 2,
-                0x6033CCFF);
-        }
 
         if (hasMultipleTabs())
         {
@@ -692,31 +556,33 @@ public class Window
         modelView.pushPose();
         modelView.translate(contentX(), contentY(), 0.0);
         modelView.scale(scale, scale, 1.0f);
+        modelView.translate(-activeTab().originX(), 0.0, 0.0);
         RenderSystem.applyModelViewMatrix();
 
-        int cmx = (int) Math.round((mouseX - contentX()) / scale);
-        int cmy = (int) Math.round((mouseY - contentY()) / scale);
+        int cmx = (int) Math.round(childX(mouseX));
+        int cmy = (int) Math.round(childY(mouseY));
 
         if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 0.5f);
 
-        WindowManager.beginRender();
+        WindowManager.beginRender(contentX() - activeTab().originX() * (double) scale, contentY(), scale,
+            cropsInventory() ? contentY() + contentH() : WindowManager.UNCROPPED);
 
-        var trashTok = me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
-            .beforeChildRender(getChild());
-
-        boolean usedScissor = windowedguis$enableContentScissor();
         try
         {
-
-            getChild().render(gg, cmx, cmy, partial);
+            TrashSlotCompat.render(getChild(), () ->
+                ScreenContext.runMenuOnly(activeTab(), () ->
+                {
+                    InventoryProfilesCompat.showButtons(activeTab().profileButtons);
+                    WindowManager.getOrCreateDesktop().withFrameOf(getChild(),
+                        () -> getChild().render(gg, cmx, cmy, partial));
+                }));
         }
         finally
         {
-            if (usedScissor) com.mojang.blaze3d.platform.GlStateManager._disableScissorTest();
-            me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat.afterChildRender(trashTok);
+            InventoryProfilesCompat.showButtons(null);
+            gg.flush();
             WindowManager.endRender();
             if (dimAsSource) RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            gg.flush();
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
         }
@@ -726,7 +592,7 @@ public class Window
             Tab at = activeTab();
             if (at != null && at.child != null)
             {
-                me.guivnf.mods.windowedguis.config.PreviewSnapshot
+                PreviewSnapshot
                     .captureIfMissing(at.child.getClass(),
                         contentX(), contentY(), contentW(), contentH());
             }
@@ -738,6 +604,12 @@ public class Window
         {
             renderOptionsMenu(gg, mouseX, mouseY);
         }
+    }
+
+    void renderDropHighlight(GuiGraphics gg)
+    {
+        gg.fill(x, frameTop(), x + outerWidth(), y + outerHeight(), 0x5033CCFF);
+        gg.renderOutline(x, frameTop(), outerWidth(), y + outerHeight() - frameTop(), 0xFF33CCFF);
     }
 
     private void renderChromeNub(GuiGraphics gg, int mouseX, int mouseY)
@@ -758,29 +630,29 @@ public class Window
         chromeMv.scale(scale, scale, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
-        if (!me.guivnf.mods.windowedguis.config.WindowedGuisConfig.transparentChromeBg)
+        if (!WindowedGuisConfig.transparentChromeBg)
         {
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            RenderSystem.enableBlend();
             float v = merge ? WindowIcons.CHROME_NUB_MERGED_V : WindowIcons.CHROME_NUB_FLOATING_V;
             gg.blit(WindowIcons.CHROME_NUB, nx, ny, nw, nh,
                 0f, v,
                 WindowIcons.CHROME_NUB_W, WindowIcons.CHROME_NUB_H,
                 WindowIcons.CHROME_NUB_TEX_W, WindowIcons.CHROME_NUB_TEX_H);
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            RenderSystem.disableBlend();
         }
 
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showOptionsBtn)
+        if (WindowedGuisConfig.showOptionsBtn)
         {
             WindowIcons.draw(gg, WindowIcons.OPTIONS,
                 nOptionsBtnX(), nOptionsBtnY(), BTN, BTN, optionsHover);
         }
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showMinimizeBtn)
+        if (WindowedGuisConfig.showMinimizeBtn)
         {
             WindowIcons.draw(gg, WindowIcons.MINIMIZE,
                 nMinBtnX(), nMinBtnY(), BTN, BTN, minHover);
         }
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.showCloseBtn)
+        if (WindowedGuisConfig.showCloseBtn)
         {
             WindowIcons.draw(gg, WindowIcons.CLOSE,
                 nCloseBtnX(), nCloseBtnY(), BTN, BTN, closeHover);
@@ -792,12 +664,11 @@ public class Window
 
     private void renderOptionsMenu(GuiGraphics gg, int mouseX, int mouseY)
     {
-
         gg.pose().pushPose();
         gg.pose().translate(0.0, 0.0, 400.0);
         try
         {
-            windowedguis$renderOptionsMenuBody(gg, mouseX, mouseY);
+            renderOptionsMenuBody(gg, mouseX, mouseY);
         }
         finally
         {
@@ -805,12 +676,12 @@ public class Window
         }
     }
 
-    private void windowedguis$renderOptionsMenuBody(GuiGraphics gg, int mouseX, int mouseY)
+    private void renderOptionsMenuBody(GuiGraphics gg, int mouseX, int mouseY)
     {
         int dx = ddX(), dy = ddY();
 
-        gg.fill( dx, dy, dx + DD_W, dy + ddH(), 0xE8202028);
-        gg.fill( dx, dy, dx + DD_W, dy + 1, 0xFF707080);
+        gg.fill(dx, dy, dx + DD_W, dy + ddH(), 0xE8202028);
+        gg.fill(dx, dy, dx + DD_W, dy + 1, 0xFF707080);
 
         Font font = Minecraft.getInstance().font;
 
@@ -819,30 +690,30 @@ public class Window
         int tx = ddSliderX();
         int tw = ddSliderW();
         int ty = ddSliderY();
-        gg.fill( tx, ty, tx + tw, ty + 2, 0xFF555560);
+        gg.fill(tx, ty, tx + tw, ty + 2, 0xFF555560);
 
         int midX = tx + (tw - 1) / 2;
-        gg.fill( midX, ty - 2, midX + 1, ty + 4, 0xFF888896);
+        gg.fill(midX, ty - 2, midX + 1, ty + 4, 0xFF888896);
         float t = scaleToSliderT(scale);
         int thumbX = tx + Math.round(t * (tw - 4));
         boolean sliderHover = hitDDSlider(mouseX, mouseY) || sliderDragging;
         int thumbColor = sliderHover ? 0xFFFFFFFF : 0xFFE0E0E8;
-        gg.fill( thumbX, ty - 2, thumbX + 4, ty + 5, thumbColor);
+        gg.fill(thumbX, ty - 2, thumbX + 4, ty + 5, thumbColor);
         String vs = String.format("%.1fx", scale);
         gg.drawString(font, vs, dx + DD_W - DD_PAD - font.width(vs), sry + 3, 0xFFAAAAAA, false);
 
-        int pry = ddPinRowY();
+        int pry = ddRowY(PIN_ROW);
         int piconX = dx + DD_PAD;
         int piconY = pry + (DD_ROW_H - BTN) / 2;
         boolean pinHover = hitDDPin(mouseX, mouseY);
         if (pinHover)
         {
-            gg.fill( dx + DD_PAD - 1, pry, dx + DD_W - DD_PAD + 1, pry + DD_ROW_H, 0x40FFFFFF);
+            gg.fill(dx + DD_PAD - 1, pry, dx + DD_W - DD_PAD + 1, pry + DD_ROW_H, 0x40FFFFFF);
         }
         WindowIcons.draw(gg, WindowIcons.PIN, piconX, piconY, BTN, BTN, pinHover || pinned);
         gg.drawString(font, pinned ? "Locked" : "Lock", piconX + BTN + 4, piconY + 1, 0xFFCCCCCC, false);
 
-        int cry = ddClearRowY();
+        int cry = ddRowY(CLEAR_ROW);
         boolean clearHover = hitDDClear(mouseX, mouseY);
         int clearBg = clearHover ? 0xFF606070 : 0xFF383848;
         gg.fill(
@@ -851,52 +722,24 @@ public class Window
         int ctw = font.width(ctxt);
         gg.drawString(font, ctxt, dx + (DD_W - ctw) / 2, cry + 3, 0xFFFFFFFF, false);
 
-        int divY = ddChromeRowY(0) - 2;
-        gg.fill( dx + DD_PAD, divY, dx + DD_W - DD_PAD, divY + 1, 0xFF45454F);
+        int divY = ddRowY(CHROME_ROW) - 2;
+        gg.fill(dx + DD_PAD, divY, dx + DD_W - DD_PAD, divY + 1, 0xFF45454F);
 
-        windowedguis$renderChromeRow(gg, font, 0, "Chrome", nubOffX, nubOffY, mouseX, mouseY);
+        renderNudgeRow(gg, font, CHROME_ROW, "Chrome", "(" + nubOffX + "," + nubOffY + ")", mouseX, mouseY);
 
-        windowedguis$renderTabColorRow(gg, mouseX, mouseY);
+        renderTabColorRow(gg, mouseX, mouseY);
 
         if (hasTrashRow())
         {
-            windowedguis$renderTrashRow(gg, font, mouseX, mouseY);
+            int[] offset = TrashSlotCompat.readSlotOffset();
+            String summary = offset == null ? "(no inv)" : "(" + offset[0] + "," + offset[1] + ")";
+            renderNudgeRow(gg, font, TRASH_ROW, "Trash", summary, mouseX, mouseY);
         }
     }
 
-    private void windowedguis$renderTrashRow(GuiGraphics gg, Font font, int mouseX, int mouseY)
+    private void renderTabColorRow(GuiGraphics gg, int mouseX, int mouseY)
     {
-        int dx = ddX();
-        int rowY = ddTrashRowY();
-        int textY = rowY + (DD_ROW_H - 8) / 2 + 1;
-        gg.drawString(font, "Trash", dx + DD_PAD, textY, 0xFFCCCCCC, false);
-
-        int[] off = me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
-            .readSlotOffset();
-        int ox = off == null ? 0 : off[0];
-        int oy = off == null ? 0 : off[1];
-
-        int hovered = hitDDTrashArrow(mouseX, mouseY);
-        WindowIcons.Arrow[] arrows = {
-            WindowIcons.Arrow.LEFT, WindowIcons.Arrow.RIGHT,
-            WindowIcons.Arrow.UP, WindowIcons.Arrow.DOWN
-        };
-        for (int a = 0; a < 4; a++)
-        {
-            int ax = ddTrashArrowX(a);
-            int ay = rowY + (DD_ROW_H - CHROME_ARROW_H) / 2;
-            int bg = (a == hovered) ? 0xFF606070 : 0xFF383848;
-            gg.fill( ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, bg);
-            WindowIcons.drawCoordArrow(gg, arrows[a], ax, ay, a == hovered);
-        }
-
-        String summary = off == null ? "(no inv)" : ("(" + ox + "," + oy + ")");
-        gg.drawString(font, summary, ddTrashArrowX(4) + 2, textY, off == null ? 0xFF666666 : 0xFFAAAAAA, false);
-    }
-
-    private void windowedguis$renderTabColorRow(GuiGraphics gg, int mouseX, int mouseY)
-    {
-        int rowY = ddTabColorRowY();
+        int rowY = ddRowY(TAB_COLOR_ROW);
         int swatchTop = rowY + (DD_ROW_H - SWATCH_H) / 2;
         int hovered = hitDDTabColorSwatch(mouseX, mouseY);
 
@@ -912,9 +755,9 @@ public class Window
 
             int borderColor = selected ? 0xFFFFE040
                 : (i == hovered ? 0xFFFFFFFF : 0xFF000000);
-            gg.fill( sx, sy, sx + SWATCH_W, sy + SWATCH_H, borderColor);
+            gg.fill(sx, sy, sx + SWATCH_W, sy + SWATCH_H, borderColor);
 
-            gg.fill( sx + 1, sy + 1, sx + SWATCH_W - 1, sy + SWATCH_H - 1, color);
+            gg.fill(sx + 1, sy + 1, sx + SWATCH_W - 1, sy + SWATCH_H - 1, color);
 
             if (i == 0)
             {
@@ -932,32 +775,22 @@ public class Window
         }
     }
 
-    private void windowedguis$renderChromeRow(GuiGraphics gg, Font font, int rowIdx,
-                                               String label, int offX, int offY,
-                                               int mouseX, int mouseY)
+    private void renderNudgeRow(GuiGraphics gg, Font font, int row, String label, String summary,
+                                int mouseX, int mouseY)
     {
-        int dx = ddX();
-        int rowY = ddChromeRowY(rowIdx);
+        int rowY = ddRowY(row);
         int textY = rowY + (DD_ROW_H - 8) / 2 + 1;
+        gg.drawString(font, label, ddX() + DD_PAD, textY, 0xFFCCCCCC, false);
 
-        gg.drawString(font, label, dx + DD_PAD, textY, 0xFFCCCCCC, false);
-
-        int hovered = hitDDChromeArrow(mouseX, mouseY, rowIdx);
-        WindowIcons.Arrow[] arrows = {
-            WindowIcons.Arrow.LEFT, WindowIcons.Arrow.RIGHT,
-            WindowIcons.Arrow.UP, WindowIcons.Arrow.DOWN
-        };
-        for (int a = 0; a < 4; a++)
+        int hovered = hitDDArrow(mouseX, mouseY, row);
+        for (int a = 0; a < NUDGE_ARROWS.length; a++)
         {
-            int ax = ddChromeArrowX(a);
+            int ax = ddArrowX(a);
             int ay = rowY + (DD_ROW_H - CHROME_ARROW_H) / 2;
-            int bg = (a == hovered) ? 0xFF606070 : 0xFF383848;
-            gg.fill( ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, bg);
-            WindowIcons.drawCoordArrow(gg, arrows[a], ax, ay, a == hovered);
+            gg.fill(ax, ay, ax + CHROME_ARROW_W, ay + CHROME_ARROW_H, a == hovered ? 0xFF606070 : 0xFF383848);
+            WindowIcons.drawCoordArrow(gg, NUDGE_ARROWS[a], ax, ay, a == hovered);
         }
-
-        String summary = "(" + offX + "," + offY + ")";
-        gg.drawString(font, summary, ddChromeArrowX(4) + 2, textY, 0xFFAAAAAA, false);
+        gg.drawString(font, summary, ddArrowX(NUDGE_ARROWS.length) + 2, textY, 0xFFAAAAAA, false);
     }
 
     private void renderTabStrip(GuiGraphics gg, int mouseX, int mouseY)
@@ -987,12 +820,12 @@ public class Window
                 tabs.get(i).tintColor);
             if (hov)
             {
-                gg.fill( tx, 0, tx + tw, TAB_STRIP_H, 0x30FFFFFF);
+                gg.fill(tx, 0, tx + tw, TAB_STRIP_H, 0x30FFFFFF);
             }
             if (active)
             {
-                gg.fill( tx, 0, tx + tw, TAB_STRIP_H, 0x40FFFFFF);
-                gg.fill( tx, TAB_STRIP_H - 1, tx + tw, TAB_STRIP_H, 0xFF707080);
+                gg.fill(tx, 0, tx + tw, TAB_STRIP_H, 0x40FFFFFF);
+                gg.fill(tx, TAB_STRIP_H - 1, tx + tw, TAB_STRIP_H, 0xFF707080);
             }
             int iconBoxSize = TAB_STRIP_H - 2;
             int iconBoxY = (TAB_STRIP_H - iconBoxSize) / 2;
@@ -1015,9 +848,9 @@ public class Window
             boolean rightEnabled = tabScrollIndex < tabs.size() - maxVisibleTabs();
             boolean lh = leftHover && leftEnabled;
             boolean rh = rightHover && rightEnabled;
-            gg.fill( lax, 0, lax + TAB_ARROW_W, TAB_STRIP_H,
+            gg.fill(lax, 0, lax + TAB_ARROW_W, TAB_STRIP_H,
                 lh ? 0xFF505060 : 0xFF252530);
-            gg.fill( rax, 0, rax + TAB_ARROW_W, TAB_STRIP_H,
+            gg.fill(rax, 0, rax + TAB_ARROW_W, TAB_STRIP_H,
                 rh ? 0xFF505060 : 0xFF252530);
             int leftColor = leftEnabled ? 0xFFFFFFFF : 0xFF606068;
             int rightColor = rightEnabled ? 0xFFFFFFFF : 0xFF606068;
@@ -1032,9 +865,13 @@ public class Window
         RenderSystem.applyModelViewMatrix();
     }
 
+    private static int nudgeX(int arrow) { return arrow == 0 ? -1 : arrow == 1 ? 1 : 0; }
+    private static int nudgeY(int arrow) { return arrow == 2 ? -1 : arrow == 3 ? 1 : 0; }
+
     public boolean mouseClicked(double mx, double my, int button)
     {
         if (closed || !initialized) return false;
+        stopDragging();
 
         if (optionsMenuOpen)
         {
@@ -1058,44 +895,29 @@ public class Window
                 return true;
             }
 
+            int chromeArrow = hitDDArrow(mx, my, CHROME_ROW);
+            if (chromeArrow >= 0)
             {
-                int chromeArrow = hitDDChromeArrow(mx, my, 0);
-                if (chromeArrow >= 0)
-                {
-                    int ddx = (chromeArrow == 0) ? -1 : (chromeArrow == 1 ? 1 : 0);
-                    int ddy = (chromeArrow == 2) ? -1 : (chromeArrow == 3 ? 1 : 0);
-                    nubOffX += ddx;
-                    nubOffY += ddy;
-                    saveState();
-                    return true;
-                }
+                nubOffX += nudgeX(chromeArrow);
+                nubOffY += nudgeY(chromeArrow);
+                saveState();
+                return true;
             }
 
+            int swatch = hitDDTabColorSwatch(mx, my);
+            if (swatch >= 0)
             {
-                int swatch = hitDDTabColorSwatch(mx, my);
-                if (swatch >= 0)
-                {
-                    Tab active = activeTab();
-                    if (active != null)
-                    {
-                        int chosen = TAB_TINT_PALETTE[swatch];
-                        active.tintColor = chosen;
-                        WindowManager.setTabColor(active.stateKey, chosen);
-                    }
-                    return true;
-                }
+                Tab active = activeTab();
+                active.tintColor = TAB_TINT_PALETTE[swatch];
+                WindowManager.setTabColor(active.stateKey, active.tintColor);
+                return true;
             }
 
+            int trashArrow = hasTrashRow() ? hitDDArrow(mx, my, TRASH_ROW) : -1;
+            if (trashArrow >= 0)
             {
-                int trashArrow = hitDDTrashArrow(mx, my);
-                if (trashArrow >= 0)
-                {
-                    int ddx = (trashArrow == 0) ? -1 : (trashArrow == 1 ? 1 : 0);
-                    int ddy = (trashArrow == 2) ? -1 : (trashArrow == 3 ? 1 : 0);
-                    me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
-                        .nudgeSlot(ddx, ddy);
-                    return true;
-                }
+                TrashSlotCompat.nudgeSlot(nudgeX(trashArrow), nudgeY(trashArrow));
+                return true;
             }
             if (hitOptionsMenu(mx, my)) return true;
 
@@ -1135,7 +957,6 @@ public class Window
             int ti = hitTab(mx, my);
             if (ti >= 0)
             {
-
                 int v = ti - tabScrollIndex;
                 int xsNative = 5;
                 int tabEndNative = nTabStart(v) + nTabWidthAt(v);
@@ -1151,7 +972,7 @@ public class Window
                 {
                     setActiveIndex(ti);
                     dragMode = DragMode.TAB_GRAB;
-                    tabGrabIndex = ti;
+                    grabbedTab = tabs.get(ti);
                     tabGrabStartMx = mx;
                     tabGrabStartMy = my;
                 }
@@ -1159,115 +980,86 @@ public class Window
             }
         }
 
-        boolean inContent = hitContent(mx, my);
-        boolean widgetOver = childWidgetUnderCursor(mx, my);
-        if (inContent || widgetOver)
+        if (hitContent(mx, my))
         {
-            promoteToActive();
-            double cmx = (mx - contentX()) / scale;
-            double cmy = (my - contentY()) / scale;
-            AbstractContainerScreen<?> child = getChild();
-            AbstractContainerMenu m = child.getMenu();
-
-            if (me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
-                    .tryHandleSlotClick(child, cmx, cmy, button))
-            {
-                return true;
-            }
-
-            String slotInfo;
-            try
-            {
-                AbstractContainerScreenAccessor sa = (AbstractContainerScreenAccessor) child;
-                net.minecraft.world.inventory.Slot under = sa.windowedguis$findSlot(cmx, cmy);
-                if (under == null) slotInfo = "no-slot";
-                else
-                {
-                    net.minecraft.world.item.ItemStack si = under.getItem();
-                    String itemStr = si.isEmpty() ? "EMPTY"
-                        : si.getCount() + "x " + McCompat.itemPath(si);
-                    boolean mayPickUp = under.mayPickup(Minecraft.getInstance().player);
-                    slotInfo = under.getClass().getSimpleName() + " idx=" + under.index
-                        + " item=" + itemStr + " mayPickUp=" + mayPickUp;
-                }
-            }
-            catch (Throwable t) { slotInfo = "(probe-failed: " + t + ")"; }
-
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG-c-CLK] window={} menu.id={} btn={} cmx={} cmy={} carried={} slot=[{}]",
-                child.getClass().getSimpleName(),
-                m != null ? m.containerId : -1,
-                button, (int) cmx, (int) cmy,
-                m != null ? windowedguis$itemStr(m.getCarried()) : "?",
-                slotInfo);
-
-            boolean wouldInteract = wouldChildInteract(mx, my);
-
-            WindowManager.markReplaceSource(this);
-
-            try { child.mouseClicked(cmx, cmy, button); }
-            catch (Throwable ignored) {}
-
-            boolean outsideNaturalRect = cmx < 0 || cmx >= naturalW()
-                                       || cmy < 0 || cmy >= naturalH();
-
-            if (wouldInteract || windowedguis$childCapturedDragClick() || pinned
-                || outsideNaturalRect)
-            {
-                pendingMove = false;
-            }
-            else
-            {
-                beginMove(mx, my);
-            }
+            clickContent(mx, my, button);
             return true;
         }
         return hitWindow(mx, my);
     }
 
-    private boolean windowedguis$childCapturedDragClick()
+    private void clickContent(double mx, double my, int button)
     {
-        if (getChild() instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
+        promoteToActive();
+        double cmx = childX(mx);
+        double cmy = childY(my);
+        Tab tab = activeTab();
+        AbstractContainerScreen<?> child = tab.child;
+
+        if (withChild(tab, () -> InventoryProfilesCompat.mouseClicked(cmx, cmy, button))) return;
+
+        boolean onTrashSlot = TrashSlotCompat.isOver(child, cmx, cmy);
+        boolean wouldInteract = onTrashSlot || wouldChildInteract(mx, my);
+        if (!onTrashSlot && ((AbstractContainerScreenAccessor) child).windowedguis$findSlot(cmx, cmy) == null)
         {
+            WindowManager.markReplaceSource(this);
+        }
+        withChild(tab, () -> ChildInput.mouseClicked(child, cmx, cmy, button));
+
+        if (closed || activeTab() != tab) return;
+        if (!wouldInteract && !isChildScrolling() && !pinned && hitNaturalContent(mx, my))
+        {
+            beginMove(mx, my);
+        }
+    }
+
+    private static boolean withChild(Tab tab, BooleanSupplier action)
+    {
+        boolean[] handled = new boolean[1];
+        ScreenContext.run(tab, () ->
+        {
+            TrashSlotCompat.Token trashSlot = TrashSlotCompat.enter(tab.child);
+            InventoryProfilesCompat.showButtons(tab.profileButtons);
             try
             {
-                return ((me.guivnf.mods.windowedguis.mixin.accessor.CreativeModeInventoryScreenAccessor) getChild())
-                    .windowedguis$isScrolling();
+                handled[0] = action.getAsBoolean();
             }
-            catch (Throwable ignored) {}
-        }
-        return false;
-    }
-
-    private void promoteToActive()
-    {
-        LocalPlayer p = Minecraft.getInstance().player;
-        AbstractContainerMenu myMenu = getChild().getMenu();
-        if (p != null && p.containerMenu != myMenu)
-        {
-            AbstractContainerMenu prev = p.containerMenu;
-            p.containerMenu = myMenu;
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG-c-PROMO] containerMenu {} -> {}",
-                prev != null ? prev.containerId : -1,
-                p.containerMenu != null ? p.containerMenu.containerId : -1);
-
-            if (myMenu != null && myMenu.containerId > 0)
+            catch (RuntimeException e)
             {
-                try
-                {
-                    me.guivnf.mods.windowedguis.net.WindowedGuisNet
-                        .sendSetFocus(myMenu.containerId);
-                }
-                catch (Throwable ignored) {}
+                WindowedGuisMod.LOGGER.error("{} failed", tab.child.getClass().getName(), e);
             }
-        }
+            finally
+            {
+                InventoryProfilesCompat.showButtons(null);
+                TrashSlotCompat.exit(trashSlot);
+            }
+        });
+        return handled[0];
     }
 
-    private static String windowedguis$itemStr(net.minecraft.world.item.ItemStack s)
+    private boolean isChildScrolling()
     {
-        if (s == null || s.isEmpty()) return "EMPTY";
-        return s.getCount() + "x " + McCompat.itemPath(s);
+        return getChild() instanceof CreativeModeInventoryScreenAccessor creative && creative.windowedguis$isScrolling();
+    }
+
+    void promoteToActive()
+    {
+        AbstractContainerScreen<?> child = getChild();
+        if (child != null) WindowManager.activate(child.getMenu());
+    }
+
+    Slot findSlotAt(double mx, double my)
+    {
+        double cmx = childX(mx);
+        double cmy = childY(my);
+        return ((AbstractContainerScreenAccessor) getChild()).windowedguis$findSlot(cmx, cmy);
+    }
+
+    void stopDragging()
+    {
+        dragMode = DragMode.NONE;
+        grabbedTab = null;
+        sliderDragging = false;
     }
 
     private void beginMove(double mx, double my)
@@ -1288,21 +1080,22 @@ public class Window
         if (dragMode == DragMode.TAB_GRAB)
         {
             dragMode = DragMode.NONE;
-            tabGrabIndex = -1;
+            grabbedTab = null;
             return true;
         }
         if (dragMode == DragMode.MOVE)
         {
             dragMode = DragMode.NONE;
-            pendingMove = false;
             saveState();
             WindowManager.endDragMaybeMerge(this);
             return true;
         }
-        pendingMove = false;
-        double cmx = (mx - contentX()) / scale;
-        double cmy = (my - contentY()) / scale;
-        return getChild().mouseReleased(cmx, cmy, button);
+        double cmx = childX(mx);
+        double cmy = childY(my);
+        Tab tab = activeTab();
+        if (tab == null) return false;
+        promoteToActive();
+        return withChild(tab, () -> ChildInput.mouseReleased(tab.child, cmx, cmy, button));
     }
 
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy)
@@ -1315,11 +1108,11 @@ public class Window
         if (dragMode == DragMode.TAB_GRAB)
         {
             double moved = Math.hypot(mx - tabGrabStartMx, my - tabGrabStartMy);
-            if (moved >= DETACH_THRESHOLD && tabGrabIndex >= 0 && tabs.size() > 1)
+            if (moved >= DETACH_THRESHOLD && tabs.size() > 1)
             {
-                int idx = tabGrabIndex;
+                int idx = tabs.indexOf(grabbedTab);
                 dragMode = DragMode.NONE;
-                tabGrabIndex = -1;
+                grabbedTab = null;
                 Window detached = WindowManager.detachTab(this, idx, (int) mx, (int) my);
                 if (detached != null)
                 {
@@ -1337,66 +1130,58 @@ public class Window
             return true;
         }
         if (!isActive()) return false;
-        double cmx = (mx - contentX()) / scale;
-        double cmy = (my - contentY()) / scale;
-        try { return getChild().mouseDragged(cmx, cmy, button, dx / scale, dy / scale); }
-        catch (Throwable ignored) { return false; }
+        double cmx = childX(mx);
+        double cmy = childY(my);
+        Tab tab = activeTab();
+        return withChild(tab, () -> ChildInput.mouseDragged(tab.child, cmx, cmy, button, dx / scale, dy / scale));
     }
 
     public boolean mouseScrolled(double mx, double my, double delta)
     {
         if (hitContent(mx, my))
         {
-            double cmx = (mx - contentX()) / scale;
-            double cmy = (my - contentY()) / scale;
-            return getChild().mouseScrolled(cmx, cmy, delta);
+            double cmx = childX(mx);
+            double cmy = childY(my);
+            Tab tab = activeTab();
+            promoteToActive();
+            if (withChild(tab, () -> InventoryProfilesCompat.mouseScrolled(cmx, cmy, delta))) return true;
+            return withChild(tab, () -> ChildInput.mouseScrolled(tab.child, cmx, cmy, delta));
         }
         return false;
     }
 
     public boolean keyPressed(int key, int scancode, int mods)
     {
-        return getChild().keyPressed(key, scancode, mods);
+        Tab tab = activeTab();
+        if (tab == null) return false;
+        promoteToActive();
+        return withChild(tab, () -> ScreenEventBridge.keyPressed(tab.child, key, scancode, mods));
     }
 
     public boolean keyReleased(int key, int scancode, int mods)
     {
-        return getChild().keyReleased(key, scancode, mods);
+        Tab tab = activeTab();
+        return tab != null && withChild(tab, () -> ScreenEventBridge.keyReleased(tab.child, key, scancode, mods));
     }
 
     public boolean charTyped(char c, int mods)
     {
-        return getChild().charTyped(c, mods);
+        Tab tab = activeTab();
+        return tab != null && withChild(tab, () -> ScreenEventBridge.charTyped(tab.child, c, mods));
     }
 
     public void tick()
     {
         if (!initialized || closed) return;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || !player.isAlive() || player.isRemoved())
-        {
-            close();
-            return;
-        }
+        if (player == null || !player.isAlive() || player.isRemoved()) return;
 
-        AbstractContainerScreen<?> child = getChild();
-        AbstractContainerMenu myMenu = child.getMenu();
-        AbstractContainerMenu saved = player.containerMenu;
-        boolean swap = myMenu != null && saved != myMenu;
-        if (swap) player.containerMenu = myMenu;
-        try
+        Tab tab = activeTab();
+        withChild(tab, () ->
         {
-            child.tick();
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG] child.tick threw for {}", child.getClass().getSimpleName(), t);
-        }
-        finally
-        {
-            if (swap) player.containerMenu = saved;
-        }
+            tab.child.tick();
+            return true;
+        });
     }
 
     public void renderTooltipOnly(GuiGraphics gg, int mouseX, int mouseY)
@@ -1406,14 +1191,20 @@ public class Window
         modelView.pushPose();
         modelView.translate(contentX(), contentY(), 0.0);
         modelView.scale(scale, scale, 1.0f);
+        modelView.translate(-activeTab().originX(), 0.0, 0.0);
         RenderSystem.applyModelViewMatrix();
-        int cmx = (int) Math.round((mouseX - contentX()) / scale);
-        int cmy = (int) Math.round((mouseY - contentY()) / scale);
+        int cmx = (int) Math.round(childX(mouseX));
+        int cmy = (int) Math.round(childY(mouseY));
+        Tab tab = activeTab();
         try
         {
-            ((AbstractContainerScreenAccessor) getChild()).windowedguis$invokeRenderTooltip(gg, cmx, cmy);
+            withChild(tab, () ->
+            {
+                ((AbstractContainerScreenAccessor) tab.child).windowedguis$invokeRenderTooltip(gg, cmx, cmy);
+                InventoryProfilesCompat.renderTooltips(gg);
+                return true;
+            });
         }
-        catch (Throwable ignored) {}
         finally
         {
             gg.flush();
@@ -1426,24 +1217,10 @@ public class Window
     {
         if (closed) return;
         closed = true;
-        try { saveState(); } catch (Throwable ignored) {}
-
-        for (Tab t : new ArrayList<>(tabs))
-        {
-            try { sendCloseToServerFor(t); } catch (Throwable ignored) {}
-        }
-        try { WindowManager.onWindowClosed(this); } catch (Throwable ignored) {}
-        Minecraft mc = Minecraft.getInstance();
-        DesktopScreen d = WindowManager.getCurrentDesktopOrNull();
-        if ((d == null || d.isEmpty()) && mc.screen != null)
-        {
-            try { mc.setScreen(null); } catch (Throwable ignored) {}
-            if (mc.screen != null)
-            {
-                mc.screen = null;
-                try { mc.mouseHandler.grabMouse(); } catch (Throwable ignored) {}
-            }
-        }
+        saveState();
+        List<Tab> closing = new ArrayList<>(tabs);
+        WindowManager.onWindowClosed(this);
+        for (Tab t : closing) closeOnServer(t);
     }
 
     public void closeTab(int index)
@@ -1454,10 +1231,33 @@ public class Window
             close();
             return;
         }
-        Tab t = tabs.remove(index);
-        if (activeIndex >= tabs.size()) activeIndex = tabs.size() - 1;
-        else if (activeIndex > index) activeIndex--;
-        try { sendCloseToServerFor(t); } catch (Throwable ignored) {}
+        closeOnServer(removeTab(index));
+    }
+
+    void discardTab(int index)
+    {
+        if (tabs.size() > 1)
+        {
+            Tab t = removeTab(index);
+            WindowManager.deactivate(t.child.getMenu());
+            t.removeChild();
+            return;
+        }
+        if (closed) return;
+        closed = true;
+        saveState();
+        WindowManager.onWindowClosed(this);
+        dispose();
+    }
+
+    void dispose()
+    {
+        closed = true;
+        for (Tab t : tabs)
+        {
+            WindowManager.deactivate(t.child.getMenu());
+            t.removeChild();
+        }
     }
 
     public void setActiveIndex(int idx)
@@ -1471,6 +1271,7 @@ public class Window
     {
         tabs.add(t);
         activeIndex = tabs.size() - 1;
+        clampToScreen(Minecraft.getInstance());
         promoteToActive();
     }
 
@@ -1483,58 +1284,12 @@ public class Window
         return t;
     }
 
-    private void sendCloseToServerFor(Tab t)
+    private static void closeOnServer(Tab t)
     {
-        LocalPlayer p = Minecraft.getInstance().player;
-        AbstractContainerMenu myMenu = t.child.getMenu();
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG-client] sendCloseToServer tab.menu.id={} class={}",
-            myMenu != null ? myMenu.containerId : -999,
-            myMenu != null ? myMenu.getClass().getSimpleName() : "null");
-
-        if (p != null && p.connection != null && myMenu != null && myMenu.containerId != 0)
-        {
-            try
-            {
-                p.connection.send(new ServerboundContainerClosePacket(myMenu.containerId));
-            }
-            catch (Throwable ignored) {}
-        }
-
-        if (p != null && myMenu != null && p.containerMenu == myMenu)
-        {
-            p.containerMenu = p.inventoryMenu;
-        }
-
-        WindowManager.beginSuppressClose();
-        try { t.child.removed(); } catch (Throwable ignored) {}
-        finally { WindowManager.endSuppressClose(); }
-    }
-
-    public void discardSilently()
-    {
-        if (closed) return;
-
-        Tab at = activeTab();
-        int menuId = -1;
-        String cls = "?";
-        try
-        {
-            if (at != null && at.child != null)
-            {
-                cls = at.child.getClass().getSimpleName();
-                AbstractContainerMenu m = at.child.getMenu();
-                if (m != null) menuId = m.containerId;
-            }
-        }
-        catch (Throwable ignored) {}
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG-c-DISCARD] window child={} menu.id={} stateKey={}",
-            cls, menuId, at == null ? "null" : at.stateKey,
-            new Throwable("discardSilently call site"));
-        closed = true;
-        saveState();
-        WindowManager.onWindowClosed(this);
+        AbstractContainerMenu menu = t.child.getMenu();
+        WindowManager.deactivate(menu);
+        WindowedGuisNet.sendCloseWindow(menu.containerId);
+        t.removeChild();
     }
 
     private void saveState()
@@ -1625,7 +1380,7 @@ public class Window
         int w = outerWidth();
         int minX = -(w - 40);
         int maxX = sw - 40;
-        int minY = 0;
+        int minY = Taskbar.visibleHeight() + Math.round(Math.min(MAX_CHROME_RISE, Math.max(0, -nNubY())) * scale);
         int maxY = sh - 20;
         x = Math.max(minX, Math.min(maxX, x));
         y = Math.max(minY, Math.min(maxY, y));

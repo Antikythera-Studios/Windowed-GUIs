@@ -1,26 +1,25 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import me.guivnf.mods.windowedguis.compat.McCompat;
-
-import net.minecraft.network.chat.Component;
-
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.compat.McCompat;
 import me.guivnf.mods.windowedguis.config.PreviewSnapshot;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ScreenBlacklistScreen extends Screen
 {
@@ -101,7 +100,6 @@ public class ScreenBlacklistScreen extends Screen
 
         if (r.hasThumb() && hitRecapture(mx, my, rowY))
         {
-
             r.dropPreview();
             return true;
         }
@@ -144,8 +142,8 @@ public class ScreenBlacklistScreen extends Screen
 
         renderRowsClipped(gg, mouseX, mouseY, listTop, listBot);
 
-        gg.fill( 0, listTop - 1, width, listTop, 0xFF202028);
-        gg.fill( 0, listBot, width, listBot + 1, 0xFF202028);
+        gg.fill(0, listTop - 1, width, listTop, 0xFF202028);
+        gg.fill(0, listBot, width, listBot + 1, 0xFF202028);
 
         if (maxScrollY > 0)
         {
@@ -155,8 +153,8 @@ public class ScreenBlacklistScreen extends Screen
             int trackH = trackBot - trackTop;
             int thumbH = Math.max(20, trackH * (trackH) / (trackH + maxScrollY));
             int thumbY = trackTop + (trackH - thumbH) * scrollY / maxScrollY;
-            gg.fill( barX, trackTop, barX + 3, trackBot, 0xFF202028);
-            gg.fill( barX, thumbY, barX + 3, thumbY + thumbH, 0xFF808088);
+            gg.fill(barX, trackTop, barX + 3, trackBot, 0xFF202028);
+            gg.fill(barX, thumbY, barX + 3, thumbY + thumbH, 0xFF808088);
         }
 
         super.render(gg, mouseX, mouseY, partial);
@@ -185,9 +183,8 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderRow(GuiGraphics gg, Row r, int rowY, int mouseX, int mouseY)
     {
-
         int band = (r.entry.blacklisted ? 0x40CC4040 : 0x20FFFFFF);
-        gg.fill( 0, rowY, width, rowY + ROW_H, band);
+        gg.fill(0, rowY, width, rowY + ROW_H, band);
 
         int tx = ROW_PAD_X;
         int ty = rowY + (ROW_H - THUMB_H) / 2;
@@ -209,15 +206,15 @@ public class ScreenBlacklistScreen extends Screen
         int cy = rowY + (ROW_H - checkboxSize()) / 2;
         boolean cbHover = mouseX >= cx && mouseX < cx + checkboxSize()
                        && mouseY >= cy && mouseY < cy + checkboxSize();
-        gg.fill( cx, cy, cx + checkboxSize(), cy + checkboxSize(),
+        gg.fill(cx, cy, cx + checkboxSize(), cy + checkboxSize(),
             cbHover ? 0xFF505060 : 0xFF303038);
-        gg.fill( cx, cy, cx + checkboxSize(), cy + 1, 0xFF707080);
-        gg.fill( cx, cy + checkboxSize() - 1, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
-        gg.fill( cx, cy, cx + 1, cy + checkboxSize(), 0xFF707080);
-        gg.fill( cx + checkboxSize() - 1, cy, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
+        gg.fill(cx, cy, cx + checkboxSize(), cy + 1, 0xFF707080);
+        gg.fill(cx, cy + checkboxSize() - 1, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
+        gg.fill(cx, cy, cx + 1, cy + checkboxSize(), 0xFF707080);
+        gg.fill(cx + checkboxSize() - 1, cy, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
         if (r.entry.blacklisted)
         {
-            gg.fill( cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
+            gg.fill(cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
         }
         gg.drawString(font, "block", cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
 
@@ -227,7 +224,7 @@ public class ScreenBlacklistScreen extends Screen
             int by = rowY + (ROW_H - recaptureBtnH()) / 2 + 22;
             boolean bHover = mouseX >= bx && mouseX < bx + recaptureBtnW()
                           && mouseY >= by && mouseY < by + recaptureBtnH();
-            gg.fill( bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
+            gg.fill(bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
                 bHover ? 0xFF505060 : 0xFF303038);
             String label = "Recapture";
             int lw = font.width(label);
@@ -237,14 +234,12 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderThumb(GuiGraphics gg, Row r, int x, int y)
     {
-
-        gg.fill( x - 1, y - 1, x + THUMB_W + 1, y + THUMB_H + 1, 0xFF000000);
-        gg.fill( x, y, x + THUMB_W, y + THUMB_H, 0xFF1A1A22);
+        gg.fill(x - 1, y - 1, x + THUMB_W + 1, y + THUMB_H + 1, 0xFF000000);
+        gg.fill(x, y, x + THUMB_W, y + THUMB_H, 0xFF1A1A22);
 
         ResourceLocation tex = r.getOrLoadThumb();
         if (tex == null)
         {
-
             String s = "no preview";
             int sw = font.width(s);
             gg.drawString(font, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888, false);
@@ -285,8 +280,8 @@ public class ScreenBlacklistScreen extends Screen
         else if (minecraft != null) minecraft.setScreen(null);
     }
 
-    private static final java.util.Map<String, ResourceLocation> ROW_THUMBS = new java.util.HashMap<>();
-    private static final java.util.Map<String, int[]> ROW_THUMB_DIMS = new java.util.HashMap<>();
+    private static final Map<String, ResourceLocation> ROW_THUMBS = new HashMap<>();
+    private static final Map<String, int[]> ROW_THUMB_DIMS = new HashMap<>();
 
     private final class Row
     {
@@ -311,13 +306,16 @@ public class ScreenBlacklistScreen extends Screen
         void dropPreview()
         {
             Path p = PreviewSnapshot.pathFor(entry.fqcn);
-            try { Files.deleteIfExists(p); } catch (Exception ignored) {}
-            ResourceLocation rl = ROW_THUMBS.remove(entry.fqcn);
-            if (rl != null && minecraft != null)
+            try
             {
-                try { minecraft.getTextureManager().release(rl); }
-                catch (Throwable ignored) {}
+                Files.deleteIfExists(p);
             }
+            catch (IOException e)
+            {
+                WindowedGuisMod.LOGGER.warn("[WG] could not delete preview {}", p, e);
+            }
+            ResourceLocation rl = ROW_THUMBS.remove(entry.fqcn);
+            if (rl != null) minecraft.getTextureManager().release(rl);
             ROW_THUMB_DIMS.remove(entry.fqcn);
             thumbLoadAttempted = false;
         }

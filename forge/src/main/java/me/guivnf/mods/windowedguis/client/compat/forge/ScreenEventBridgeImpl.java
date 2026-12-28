@@ -1,132 +1,69 @@
 package me.guivnf.mods.windowedguis.client.compat.forge;
 
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 
 public final class ScreenEventBridgeImpl
 {
-
-    private static final Consumer<GuiEventListener> NOOP = l -> {};
-
     private ScreenEventBridgeImpl() {}
 
-    private static int postRenderCounter = 0;
-    public static void firePostRender(Screen screen, GuiGraphics stack, int mouseX, int mouseY, float partial)
+    public static Screen opening(Screen current, Screen incoming)
     {
-        try
-        {
-            if (postRenderCounter++ % 200 == 0)
-            {
-                me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                    "[WG-compat] firePostRender screen={} w={} h={} mc.screen={}",
-                    screen.getClass().getSimpleName(), screen.width, screen.height,
-                    net.minecraft.client.Minecraft.getInstance().screen != null
-                        ? net.minecraft.client.Minecraft.getInstance().screen.getClass().getSimpleName()
-                        : "null");
-            }
-            MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.Render.Post(screen, stack, mouseX, mouseY, partial));
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG] firePostRender failed for {}", screen.getClass().getSimpleName(), t);
-        }
+        ScreenEvent.Opening event = new ScreenEvent.Opening(current, incoming);
+        return MinecraftForge.EVENT_BUS.post(event) ? null : event.getNewScreen();
     }
 
-    public static void fireInit(Screen screen)
+    public static void closing(Screen screen)
     {
-        try
-        {
-            List<GuiEventListener> listeners = new ArrayList<>(screen.children());
-            MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.Init.Post(screen, listeners, NOOP, NOOP));
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG] fireInit failed for {}", screen.getClass().getSimpleName(), t);
-        }
+        MinecraftForge.EVENT_BUS.post(new ScreenEvent.Closing(screen));
     }
 
-    public static void fireBackgroundDrawn(Screen screen, GuiGraphics stack)
+    public static boolean mouseClicked(Screen screen, double mx, double my, int button, BooleanSupplier action)
     {
-        try
-        {
-            MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.BackgroundRendered(screen, stack));
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG] fireBackgroundDrawn failed for {}", screen.getClass().getSimpleName(), t);
-        }
+        if (ForgeHooksClient.onScreenMouseClickedPre(screen, mx, my, button)) return true;
+        return ForgeHooksClient.onScreenMouseClickedPost(screen, mx, my, button, action.getAsBoolean());
     }
 
-    public static boolean fireMouseClicked(Screen screen, double mx, double my, int button)
+    public static boolean mouseReleased(Screen screen, double mx, double my, int button, BooleanSupplier action)
     {
-        try
-        {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseButtonPressed.Pre(screen, mx, my, button));
-        }
-        catch (Throwable t) { return false; }
+        if (ForgeHooksClient.onScreenMouseReleasedPre(screen, mx, my, button)) return true;
+        return ForgeHooksClient.onScreenMouseReleasedPost(screen, mx, my, button, action.getAsBoolean());
     }
 
-    public static boolean fireMouseReleased(Screen screen, double mx, double my, int button)
+    public static boolean mouseDragged(Screen screen, double mx, double my, int button, double dx, double dy, BooleanSupplier action)
     {
-        try
-        {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseButtonReleased.Pre(screen, mx, my, button));
-        }
-        catch (Throwable t) { return false; }
+        if (ForgeHooksClient.onScreenMouseDragPre(screen, mx, my, button, dx, dy) || action.getAsBoolean()) return true;
+        ForgeHooksClient.onScreenMouseDragPost(screen, mx, my, button, dx, dy);
+        return false;
     }
 
-    public static boolean fireMouseScroll(Screen screen, double mx, double my, double delta)
+    public static boolean mouseScrolled(Screen screen, double mx, double my, double delta, BooleanSupplier action)
     {
-        try
-        {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.MouseScrolled.Pre(screen, mx, my, delta));
-        }
-        catch (Throwable t) { return false; }
+        if (MinecraftForge.EVENT_BUS.post(new ScreenEvent.MouseScrolled.Pre(screen, mx, my, delta)) || action.getAsBoolean()) return true;
+        MinecraftForge.EVENT_BUS.post(new ScreenEvent.MouseScrolled.Post(screen, mx, my, delta));
+        return false;
     }
 
-    public static boolean fireKeyPressed(Screen screen, int keyCode, int scanCode, int modifiers)
+    public static boolean keyPressed(Screen screen, int key, int scancode, int mods)
     {
-        try
-        {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyPressed.Pre(screen, keyCode, scanCode, modifiers));
-        }
-        catch (Throwable t) { return false; }
+        if (ForgeHooksClient.onScreenKeyPressedPre(screen, key, scancode, mods) || screen.keyPressed(key, scancode, mods)) return true;
+        return ForgeHooksClient.onScreenKeyPressedPost(screen, key, scancode, mods);
     }
 
-    public static boolean fireKeyReleased(Screen screen, int keyCode, int scanCode, int modifiers)
+    public static boolean keyReleased(Screen screen, int key, int scancode, int mods)
     {
-        try
-        {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.KeyReleased.Pre(screen, keyCode, scanCode, modifiers));
-        }
-        catch (Throwable t) { return false; }
+        if (ForgeHooksClient.onScreenKeyReleasedPre(screen, key, scancode, mods) || screen.keyReleased(key, scancode, mods)) return true;
+        return ForgeHooksClient.onScreenKeyReleasedPost(screen, key, scancode, mods);
     }
 
-    public static boolean fireCharTyped(Screen screen, char codePoint, int modifiers)
+    public static boolean charTyped(Screen screen, char c, int mods)
     {
-        try
-        {
-            return MinecraftForge.EVENT_BUS.post(
-                new ScreenEvent.CharacterTyped.Pre(screen, codePoint, modifiers));
-        }
-        catch (Throwable t) { return false; }
+        if (ForgeHooksClient.onScreenCharTypedPre(screen, c, mods) || screen.charTyped(c, mods)) return true;
+        ForgeHooksClient.onScreenCharTypedPost(screen, c, mods);
+        return false;
     }
 }

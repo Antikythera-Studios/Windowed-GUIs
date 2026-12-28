@@ -21,7 +21,7 @@ public final class IconRenderCompat
             InventoryScreen.renderEntityInInventoryFollowsMouse(gg, x, y, scale, 0.0f, 0.0f, entity);
             return true;
         }
-        catch (Throwable ignored)
+        catch (RuntimeException e)
         {
             return false;
         }

@@ -110,8 +110,6 @@ public final class WindowedGuisConfig
     }
 
     private static int clampInt(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
-    private static double clampDouble(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }
     private static int getInt(JsonObject o, String k, int d) { return o.has(k) ? o.get(k).getAsInt() : d; }
-    private static double getDouble(JsonObject o, String k, double d) { return o.has(k) ? o.get(k).getAsDouble() : d; }
     private static boolean getBool(JsonObject o, String k, boolean d) { return o.has(k) ? o.get(k).getAsBoolean() : d; }
 }

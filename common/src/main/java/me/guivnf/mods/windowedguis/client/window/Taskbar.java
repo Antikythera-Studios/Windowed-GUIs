@@ -2,11 +2,15 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,7 +30,6 @@ public final class Taskbar
     public static final int DROPDOWN_W_BASE = 150;
     public static final int DROPDOWN_ROW_H_BASE = 16;
     public static final int DROPDOWN_PAD_BASE = 2;
-    public static final int DROPDOWN_ROW_ICON_PAD_BASE = 1;
 
     public static final int PREVIEW_MAX_W = 220;
     public static final int PREVIEW_MAX_H = 160;
@@ -52,7 +55,9 @@ public final class Taskbar
     private static List<Group> lastGroups = new ArrayList<>();
     private static int hoveredRowInOpenGroup = -1;
     private static int scrollIndex = 0;
+    private static int maxScroll;
     private static boolean overflowing = false;
+    private static int trayWidth;
 
     private static boolean resizing = false;
     private static double resizeStartMouseY = 0;
@@ -64,7 +69,6 @@ public final class Taskbar
 
     public static int entryWidth() { return HEIGHT; }
     public static int iconSize() { return Math.max(6, HEIGHT - 6); }
-    public static float iconScale() { return iconSize() / 16f; }
     public static int iconPad() { return (HEIGHT - iconSize()) / 2; }
     public static int xBtnSize() { return Math.max(5, HEIGHT / 4 + 1); }
     public static float textScale() { return Math.max(0.5f, HEIGHT / (float) DEFAULT_HEIGHT); }
@@ -73,7 +77,6 @@ public final class Taskbar
     public static int dropdownRowH() { return Math.round(DROPDOWN_ROW_H_BASE * textScale()); }
     public static int dropdownPad() { return Math.max(1, Math.round(DROPDOWN_PAD_BASE * textScale())); }
     public static int dropdownRowIconSize() { return Math.max(8, dropdownRowH() - 2); }
-    public static float dropdownIconScale() { return dropdownRowIconSize() / 16f; }
     public static int dropdownRowIconPad() { return (dropdownRowH() - dropdownRowIconSize()) / 2; }
 
     private Taskbar() {}
@@ -116,12 +119,7 @@ public final class Taskbar
 
     private static int dropdownX(Group g)
     {
-        Minecraft mc = Minecraft.getInstance();
-        int sw = mc.getWindow().getGuiScaledWidth();
-        int x = g.xOffset;
-        if (x + dropdownWidth() > sw - 2) x = sw - 2 - dropdownWidth();
-        if (x < 0) x = 0;
-        return x;
+        return Math.max(0, Math.min(g.xOffset, screenWidth() - 2 - dropdownWidth()));
     }
 
     private static int dropdownY() { return HEIGHT + 1; }
@@ -144,12 +142,11 @@ public final class Taskbar
 
     public static boolean wantsMouseAt(double mx, double my)
     {
-
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.hideTaskbar) return false;
+        if (WindowedGuisConfig.hideTaskbar) return false;
         if (resizing) return true;
         if (hidden) return hitHiddenHandle(mx, my);
-        if (my < HEIGHT) return true;
-        if (hitGrip(mx, my)) return true;
+        if (hitGrip(mx, my) || hitGear(mx, my) || hitLeftArrow(mx, my) || hitRightArrow(mx, my)) return true;
+        if (my < HEIGHT) return groupAt(mx, my, lastGroups) != null;
         if (openGroup == null) return false;
         Group g = findGroupByType(lastGroups, openGroup);
         if (g == null) return false;
@@ -160,18 +157,26 @@ public final class Taskbar
             && my >= HEIGHT && my < dy + dh + HOVER_PAD;
     }
 
-    public static boolean isMouseInTaskbar(double mouseY)
+    static void setTrayWidth(int width)
     {
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.hideTaskbar) return false;
-        return !hidden && mouseY < HEIGHT;
+        trayWidth = width;
     }
 
-    public static boolean isHidden() { return hidden; }
+    static int visibleHeight()
+    {
+        return hidden || WindowedGuisConfig.hideTaskbar ? 0 : HEIGHT;
+    }
+
+    static void renderBackground(GuiGraphics gg)
+    {
+        if (visibleHeight() == 0) return;
+        gg.fill(0, 0, screenWidth(), HEIGHT, 0xC0202020);
+        gg.fill(0, HEIGHT, screenWidth(), HEIGHT + 1, 0xFF606060);
+    }
 
     public static void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
-
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.hideTaskbar)
+        if (WindowedGuisConfig.hideTaskbar)
         {
             lastGroups = new ArrayList<>();
             openGroup = null;
@@ -195,29 +200,16 @@ public final class Taskbar
             return;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-        int screenW = mc.getWindow().getGuiScaledWidth();
-
-        gg.fill( 0, 0, screenW, HEIGHT, 0xC0202020);
-        gg.fill( 0, HEIGHT, screenW, HEIGHT + 1, 0xFF606060);
-
-        int gearW = HEIGHT;
-        int rightReserve = gearW + OVF_GAP;
         int entryStride = entryWidth() + ENTRY_GAP;
-        int availFull = screenW - START_X - rightReserve;
-        int fitNoArrows = Math.max(1, availFull / entryStride);
-        overflowing = groups.size() > fitNoArrows;
-        int availForEntries = overflowing
-            ? availFull - (2 * OVF_ARROW_W + OVF_GAP)
-            : availFull;
-        int fitCount = Math.max(1, availForEntries / entryStride);
-        int visibleCount = Math.min(groups.size(), fitCount);
-        int maxScroll = Math.max(0, groups.size() - visibleCount);
-        if (scrollIndex > maxScroll) scrollIndex = maxScroll;
-        if (scrollIndex < 0) scrollIndex = 0;
+        int available = screenWidth() - trayWidth - entriesX() - OVF_GAP;
+        overflowing = groups.size() > Math.max(1, available / entryStride);
+        if (overflowing) available -= 2 * (OVF_ARROW_W + OVF_GAP);
+        int visibleCount = Math.min(groups.size(), Math.max(1, available / entryStride));
+        maxScroll = groups.size() - visibleCount;
+        scrollIndex = Math.max(0, Math.min(scrollIndex, maxScroll));
 
         for (Group g : groups) g.xOffset = Integer.MIN_VALUE / 2;
-        int xOffset = START_X;
+        int xOffset = entriesX();
         for (int i = 0; i < visibleCount; i++)
         {
             Group g = groups.get(scrollIndex + i);
@@ -247,7 +239,7 @@ public final class Taskbar
             renderEntry(gg, groups.get(scrollIndex + i), mouseX, mouseY);
         }
 
-        renderRightChrome(gg, mouseX, mouseY, screenW);
+        renderControls(gg, mouseX, mouseY);
 
         if (openGroup != null)
         {
@@ -274,7 +266,7 @@ public final class Taskbar
         int bg;
         if (allMinimized) bg = inEntry ? 0x90606080 : 0x60303040;
         else              bg = inEntry ? 0x80FFFFFF : 0x40000000;
-        gg.fill( g.xOffset, 1, g.xOffset + entryWidth(), HEIGHT - 1, bg);
+        gg.fill(g.xOffset, 1, g.xOffset + entryWidth(), HEIGHT - 1, bg);
 
         g.windows.get(0).renderTaskbarIcon(gg, g.xOffset + iconPad(), iconPad(), iconSize());
 
@@ -287,10 +279,10 @@ public final class Taskbar
 
             gg.pose().pushPose();
             gg.pose().translate(0.0, 0.0, 250.0);
-            gg.fill( cx - 2, cy, cx + 3, cy + 1, 0xFF000000);
-            gg.fill( cx, cy - 2, cx + 1, cy + 3, 0xFF000000);
-            gg.fill( cx - 1, cy, cx + 2, cy + 1, 0xFFFFFFFF);
-            gg.fill( cx, cy - 1, cx + 1, cy + 2, 0xFFFFFFFF);
+            gg.fill(cx - 2, cy, cx + 3, cy + 1, 0xFF000000);
+            gg.fill(cx, cy - 2, cx + 1, cy + 3, 0xFF000000);
+            gg.fill(cx - 1, cy, cx + 2, cy + 1, 0xFFFFFFFF);
+            gg.fill(cx, cy - 1, cx + 1, cy + 2, 0xFFFFFFFF);
             gg.pose().popPose();
         }
 
@@ -328,8 +320,8 @@ public final class Taskbar
         int dy = dropdownY();
         int dh = dropdownH(g);
 
-        gg.fill( dx - 1, dy - 1, dx + dropdownWidth() + 1, dy + dh + 1, 0xFF606060);
-        gg.fill( dx, dy, dx + dropdownWidth(), dy + dh, 0xF0181818);
+        gg.fill(dx - 1, dy - 1, dx + dropdownWidth() + 1, dy + dh + 1, 0xFF606060);
+        gg.fill(dx, dy, dx + dropdownWidth(), dy + dh, 0xF0181818);
 
         int hovered = rowIndexAt(g, mouseX, mouseY);
         hoveredRowInOpenGroup = hovered;
@@ -343,7 +335,7 @@ public final class Taskbar
             Window w = g.windows.get(i);
             int rowY = dy + dropdownPad() + i * dropdownRowH();
             boolean hov = (i == hovered);
-            if (hov) gg.fill( dx, rowY, dx + dropdownWidth(), rowY + dropdownRowH(), 0xFF3F5F8F);
+            if (hov) gg.fill(dx, rowY, dx + dropdownWidth(), rowY + dropdownRowH(), 0xFF3F5F8F);
 
             w.renderTaskbarIcon(gg, dx + iconPd, rowY + iconPd, iconSz);
 
@@ -378,10 +370,11 @@ public final class Taskbar
     private static String windowLabel(Window w)
     {
         AbstractContainerScreen<?> child = w.getChild();
+        if (w.activeTab().isPlayerInventory()) return Component.translatable("container.inventory").getString();
         String t = child.getTitle() != null ? child.getTitle().getString() : null;
         if (t == null || t.isEmpty()) t = child.getClass().getSimpleName();
         Object key = w.getStateKey();
-        if (key instanceof net.minecraft.core.BlockPos pos)
+        if (key instanceof BlockPos pos)
         {
             t = t + " @ " + pos.getX() + "," + pos.getY() + "," + pos.getZ();
         }
@@ -439,27 +432,28 @@ public final class Taskbar
         if (py + actualH > screenH - 2) py = screenH - 2 - actualH;
         if (py < HEIGHT + 1) py = HEIGHT + 1;
 
-        gg.fill( px - 1, py - 1, px + actualW + 1, py + actualH + 1, 0xFFAAAAAA);
-        gg.fill( px, py, px + actualW, py + actualH, 0xFF101010);
+        gg.fill(px - 1, py - 1, px + actualW + 1, py + actualH + 1, 0xFFAAAAAA);
+        gg.fill(px, py, px + actualW, py + actualH, 0xFF101010);
 
-        com.mojang.blaze3d.systems.RenderSystem.clear(
-            org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        RenderSystem.clear(
+            GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
-        modelView.translate(px, py, 0.0);
+        double originX = px - w.activeTab().originX() * (double) s;
+        modelView.translate(originX, py, 0.0);
         modelView.scale(s, s, 1.0f);
         RenderSystem.applyModelViewMatrix();
 
-        WindowManager.beginRender();
+        WindowManager.beginRender(originX, py, s, WindowManager.UNCROPPED);
         try
         {
-
-            child.render(gg, -1, -1, 0f);
+            ScreenContext.runMenuOnly(w.activeTab(), () ->
+                WindowManager.getOrCreateDesktop().withFrameOf(child, () -> child.render(gg, -1, -1, 0f)));
         }
-        catch (Throwable ignored) {}
         finally
         {
+            gg.flush();
             WindowManager.endRender();
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
@@ -472,7 +466,7 @@ public final class Taskbar
 
     private static int gripX()
     {
-        int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int sw = screenWidth();
         return sw / 2 - GRIP_W / 2;
     }
 
@@ -500,23 +494,23 @@ public final class Taskbar
         for (int i = 0; i < dotCount; i++)
         {
             int dx = startX + i * (GRIP_DOT + GRIP_DOT_GAP);
-            gg.fill( dx, gy, dx + GRIP_DOT, gy + GRIP_DOT, color);
+            gg.fill(dx, gy, dx + GRIP_DOT, gy + GRIP_DOT, color);
         }
     }
 
     private static int gearW() { return HEIGHT; }
-    private static int gearX()
+    private static int entriesX() { return START_X + gearW() + ENTRY_GAP; }
+    private static int leftArrowX() { return rightArrowX() - OVF_ARROW_W - OVF_GAP; }
+    private static int rightArrowX() { return screenWidth() - trayWidth - OVF_ARROW_W - OVF_GAP; }
+
+    private static int screenWidth()
     {
-        int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return sw - gearW() - OVF_GAP;
+        return Minecraft.getInstance().getWindow().getGuiScaledWidth();
     }
-    private static int leftArrowX() { return gearX() - OVF_ARROW_W - OVF_GAP; }
-    private static int rightArrowX() { return gearX() - OVF_ARROW_W; }
 
     public static boolean hitGear(double mx, double my)
     {
-        int gx = gearX();
-        return my >= 0 && my < HEIGHT && mx >= gx && mx < gx + gearW();
+        return my >= 0 && my < HEIGHT && mx >= START_X && mx < START_X + gearW();
     }
     public static boolean hitLeftArrow(double mx, double my)
     {
@@ -531,27 +525,15 @@ public final class Taskbar
         return my >= 0 && my < HEIGHT && mx >= ax && mx < ax + OVF_ARROW_W;
     }
 
-    private static void renderRightChrome(GuiGraphics gg, int mouseX, int mouseY, int screenW)
+    private static void renderControls(GuiGraphics gg, int mouseX, int mouseY)
     {
-        Font font = Minecraft.getInstance().font;
         if (overflowing)
         {
-            renderArrowButton(gg, leftArrowX(),  "<", mouseX, mouseY, scrollIndex > 0, font);
-            renderArrowButton(gg, rightArrowX(), ">", mouseX, mouseY,
-                              scrollIndex < lastGroups.size() - visibleCountForLayout(screenW), font);
+            Font font = Minecraft.getInstance().font;
+            renderArrowButton(gg, leftArrowX(), "<", mouseX, mouseY, scrollIndex > 0, font);
+            renderArrowButton(gg, rightArrowX(), ">", mouseX, mouseY, scrollIndex < maxScroll, font);
         }
-        renderGearButton(gg, gearX(), mouseX, mouseY);
-    }
-
-    private static int visibleCountForLayout(int screenW)
-    {
-        int gearW = HEIGHT;
-        int rightReserve = gearW + OVF_GAP;
-        int entryStride = entryWidth() + ENTRY_GAP;
-        int availForEntries = screenW - START_X - rightReserve
-            - (overflowing ? (2 * OVF_ARROW_W + OVF_GAP) : 0);
-        int fit = Math.max(1, availForEntries / entryStride);
-        return Math.min(lastGroups.size(), fit);
+        renderGearButton(gg, START_X, mouseX, mouseY);
     }
 
     private static void renderArrowButton(GuiGraphics gg, int x, String glyph,
@@ -559,7 +541,7 @@ public final class Taskbar
     {
         boolean hot = enabled && mouseX >= x && mouseX < x + OVF_ARROW_W
                               && mouseY >= 0 && mouseY < HEIGHT;
-        gg.fill( x, 1, x + OVF_ARROW_W, HEIGHT - 1,
+        gg.fill(x, 1, x + OVF_ARROW_W, HEIGHT - 1,
             hot ? 0xFF505060 : 0xFF252530);
         int color = enabled ? 0xFFFFFFFF : 0xFF606068;
         gg.drawString(font, glyph, (int) (x + (OVF_ARROW_W - font.width(glyph)) / 2f), (int) ((HEIGHT - font.lineHeight) / 2f), color, true);
@@ -569,7 +551,7 @@ public final class Taskbar
     {
         boolean hot = hitGear(mouseX, mouseY);
         int bg = hot ? 0x80FFFFFF : 0x40000000;
-        gg.fill( x, 1, x + gearW(), HEIGHT - 1, bg);
+        gg.fill(x, 1, x + gearW(), HEIGHT - 1, bg);
         int iconSize = Math.max(8, Math.min(HEIGHT - 4, gearW() - 4));
         int ix = x + (gearW() - iconSize) / 2;
         int iy = (HEIGHT - iconSize) / 2;
@@ -578,7 +560,7 @@ public final class Taskbar
 
     private static int hiddenHandleX()
     {
-        int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int sw = screenWidth();
         return sw / 2 - HIDDEN_HANDLE_W / 2;
     }
     private static int hiddenHandleY() { return 0; }
@@ -599,9 +581,9 @@ public final class Taskbar
         int hy = hiddenHandleY();
         boolean hot = resizing || hitHiddenHandle(mouseX, mouseY);
 
-        gg.fill( hx, hy, hx + HIDDEN_HANDLE_W, hy + HIDDEN_HANDLE_H,
+        gg.fill(hx, hy, hx + HIDDEN_HANDLE_W, hy + HIDDEN_HANDLE_H,
             hot ? 0xD0606060 : 0xB0303030);
-        gg.fill( hx, hy + HIDDEN_HANDLE_H,
+        gg.fill(hx, hy + HIDDEN_HANDLE_H,
             hx + HIDDEN_HANDLE_W, hy + HIDDEN_HANDLE_H + 1, 0xFF707070);
 
         int color = hot ? 0xFFFFFFFF : 0xFFA0A0A0;
@@ -612,7 +594,7 @@ public final class Taskbar
         for (int i = 0; i < dotCount; i++)
         {
             int dx = startX + i * (GRIP_DOT + GRIP_DOT_GAP);
-            gg.fill( dx, dotY, dx + GRIP_DOT, dotY + GRIP_DOT, color);
+            gg.fill(dx, dotY, dx + GRIP_DOT, dotY + GRIP_DOT, color);
         }
     }
 
@@ -631,7 +613,6 @@ public final class Taskbar
         {
             if (!hidden)
             {
-
                 savedHeight = Math.max(MIN_HEIGHT, resizeStartHeight);
                 hidden = true;
             }
@@ -671,7 +652,7 @@ public final class Taskbar
     public static boolean mouseClicked(double mx, double my, int button)
     {
         if (button != 0) return false;
-        if (me.guivnf.mods.windowedguis.config.WindowedGuisConfig.hideTaskbar) return false;
+        if (WindowedGuisConfig.hideTaskbar) return false;
 
         if (hidden)
         {
@@ -762,7 +743,6 @@ public final class Taskbar
             }
             else
             {
-
                 openGroup = (openGroup == g.type) ? null : g.type;
             }
             return true;
@@ -782,7 +762,7 @@ public final class Taskbar
             int width = mc.font.width(text) + 6;
             int boxX = mouseX + 8;
             int boxY = mouseY + 8;
-            gg.fill( boxX, boxY, boxX + width, boxY + 12, 0xE0000000);
+            gg.fill(boxX, boxY, boxX + width, boxY + 12, 0xE0000000);
             gg.drawString(mc.font, text, boxX + 3, boxY + 2, 0xFFFFFFFF, false);
             return;
         }

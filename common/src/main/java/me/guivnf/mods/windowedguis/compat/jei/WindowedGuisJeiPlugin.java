@@ -1,10 +1,11 @@
 package me.guivnf.mods.windowedguis.compat.jei;
 
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
-import me.guivnf.mods.windowedguis.client.window.DesktopScreen;
+import me.guivnf.mods.windowedguis.compat.ItemLists;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 
 @JeiPlugin
@@ -22,7 +23,18 @@ public final class WindowedGuisJeiPlugin implements IModPlugin
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration r)
     {
-        r.addGuiScreenHandler(DesktopScreen.class, new DesktopScreenHandler());
         r.addGlobalGuiHandler(new WindowedGuisGlobalHandler());
+    }
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime runtime)
+    {
+        ItemLists.setJeiShown(runtime.getIngredientListOverlay()::isListDisplayed);
+    }
+
+    @Override
+    public void onRuntimeUnavailable()
+    {
+        ItemLists.setJeiShown(() -> false);
     }
 }

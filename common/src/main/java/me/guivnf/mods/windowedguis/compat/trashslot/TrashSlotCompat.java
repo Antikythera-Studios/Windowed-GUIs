@@ -1,323 +1,247 @@
 package me.guivnf.mods.windowedguis.compat.trashslot;
 
+import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.Slot;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 public final class TrashSlotCompat
 {
-    private static final Field HANDLER_COMPONENT_FIELD;
-    private static final Field HANDLER_SETTINGS_FIELD;
-    private static final Field HANDLER_TRASH_SLOT_FIELD;
-    private static final Field COMPONENT_SCREEN_FIELD;
-    private static final Field COMPONENT_SETTINGS_FIELD;
-    private static final Field SETTINGS_SLOT_X_FIELD;
-    private static final Field SETTINGS_SLOT_Y_FIELD;
-    private static final java.lang.reflect.Method SAVE_STATE_METHOD;
-    private static final java.lang.reflect.Method CONFIG_GET_DELETION_PROVIDER;
-    private static final java.lang.reflect.Method PROVIDER_DELETE_MOUSE;
-    private static final java.lang.reflect.Method PROVIDER_UNDELETE_LAST;
-    private static final boolean PRESENT;
-
     public static final int WORKSPACE_PAD_RIGHT  = 80;
     public static final int WORKSPACE_PAD_BOTTOM = 40;
 
-    private static Object cachedInventoryComponent;
+    public static final int SLOT_SIZE = 18;
+    public static final int NOT_SHOWN = Integer.MIN_VALUE;
 
-    static
+    private static final String PACKAGE = "net.blay09.mods.trashslot.";
+
+    private static Field handlerComponent;
+    private static Field handlerSettings;
+    private static Field handlerTrashSlot;
+    private static Field handlerHint;
+    private static Field componentScreen;
+    private static Field componentSettings;
+    private static Method settingsEnabled;
+    private static Field slotX;
+    private static Field slotY;
+    private static Object noSettings;
+    private static Method saveState;
+    private static Object inventoryComponent;
+    private static final boolean PRESENT = resolve();
+
+    private static boolean resolve()
     {
-        Field hf = null;
-        Field hsf = null;
-        Field tsf = null;
-        Field sf = null;
-        Field csf = null;
-        Field sxf = null;
-        Field syf = null;
-        java.lang.reflect.Method saveM = null;
-        java.lang.reflect.Method getProvM = null;
-        java.lang.reflect.Method delMouseM = null;
-        java.lang.reflect.Method undelM = null;
         try
         {
-            Class<?> handler = Class.forName(
-                "net.blay09.mods.trashslot.client.TrashSlotGuiHandler");
-            hf = handler.getDeclaredField("trashSlotComponent");
-            hf.setAccessible(true);
-            hsf = handler.getDeclaredField("currentContainerSettings");
-            hsf.setAccessible(true);
-            tsf = handler.getDeclaredField("trashSlot");
-            tsf.setAccessible(true);
+            Class<?> handler = Class.forName(PACKAGE + "client.TrashSlotGuiHandler");
+            handlerComponent = field(handler, "trashSlotComponent");
+            handlerSettings = field(handler, "currentContainerSettings");
+            handlerTrashSlot = field(handler, "trashSlot");
+            handlerHint = field(handler, "currentHint");
 
-            Class<?> component = Class.forName(
-                "net.blay09.mods.trashslot.client.gui.TrashSlotComponent");
-            sf = component.getDeclaredField("screen");
-            sf.setAccessible(true);
-            csf = component.getDeclaredField("settings");
-            csf.setAccessible(true);
+            Class<?> component = Class.forName(PACKAGE + "client.gui.TrashSlotComponent");
+            componentScreen = field(component, "screen");
+            componentSettings = field(component, "settings");
 
-            Class<?> settings = Class.forName(
-                "net.blay09.mods.trashslot.client.ContainerSettings");
-            sxf = settings.getDeclaredField("slotX");
-            sxf.setAccessible(true);
-            syf = settings.getDeclaredField("slotY");
-            syf.setAccessible(true);
+            Class<?> settings = Class.forName(PACKAGE + "client.ContainerSettings");
+            noSettings = field(settings, "NONE").get(null);
+            settingsEnabled = settings.getMethod("isEnabled");
+            slotX = field(settings, "slotX");
+            slotY = field(settings, "slotY");
 
-            Class<?> saveState = Class.forName(
-                "net.blay09.mods.trashslot.TrashSlotSaveState");
-            saveM = saveState.getMethod("save");
-            saveM.setAccessible(true);
-
-            Class<?> config = Class.forName(
-                "net.blay09.mods.trashslot.config.TrashSlotConfig");
-            getProvM = config.getMethod("getDeletionProvider");
-            getProvM.setAccessible(true);
-
-            Class<?> provider = Class.forName(
-                "net.blay09.mods.trashslot.client.deletion.DeletionProvider");
-            Class<?> trashSlotCls = Class.forName(
-                "net.blay09.mods.trashslot.client.TrashSlotSlot");
-            delMouseM = provider.getMethod("deleteMouseItem",
-                net.minecraft.world.entity.player.Player.class,
-                net.minecraft.world.item.ItemStack.class,
-                trashSlotCls,
-                boolean.class);
-            undelM = provider.getMethod("undeleteLast",
-                net.minecraft.world.entity.player.Player.class,
-                trashSlotCls,
-                boolean.class);
+            saveState = Class.forName(PACKAGE + "TrashSlotSaveState").getMethod("save");
+            return true;
         }
-        catch (Throwable ignored)
+        catch (ClassNotFoundException e)
         {
-            hf = null;
-            hsf = null;
-            tsf = null;
-            sf = null;
-            csf = null;
-            sxf = null;
-            syf = null;
-            saveM = null;
-            getProvM = null;
-            delMouseM = null;
-            undelM = null;
+            return false;
         }
-        HANDLER_COMPONENT_FIELD = hf;
-        HANDLER_SETTINGS_FIELD = hsf;
-        HANDLER_TRASH_SLOT_FIELD = tsf;
-        COMPONENT_SCREEN_FIELD = sf;
-        COMPONENT_SETTINGS_FIELD = csf;
-        SETTINGS_SLOT_X_FIELD = sxf;
-        SETTINGS_SLOT_Y_FIELD = syf;
-        SAVE_STATE_METHOD = saveM;
-        CONFIG_GET_DELETION_PROVIDER = getProvM;
-        PROVIDER_DELETE_MOUSE = delMouseM;
-        PROVIDER_UNDELETE_LAST = undelM;
-        PRESENT = hf != null && hsf != null && tsf != null
-              && sf != null && csf != null
-              && sxf != null && syf != null
-              && saveM != null && getProvM != null
-              && delMouseM != null && undelM != null;
+        catch (ReflectiveOperationException | LinkageError e)
+        {
+            WindowedGuisMod.LOGGER.warn("This version of TrashSlot is not supported", e);
+            return false;
+        }
+    }
+
+    private static Field field(Class<?> owner, String name) throws NoSuchFieldException
+    {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
     }
 
     private TrashSlotCompat() {}
 
     public static boolean isPresent() { return PRESENT; }
 
-    public static boolean hasInventoryComponent()
+    private static boolean showsTrashSlot(AbstractContainerScreen<?> child)
     {
-        return PRESENT && cachedInventoryComponent != null;
+        try
+        {
+            return child instanceof InventoryScreen && inventoryComponent != null
+                && componentScreen.get(inventoryComponent) == child;
+        }
+        catch (IllegalAccessException e)
+        {
+            return failed(e, false);
+        }
+    }
+
+    private static boolean isEnabled() throws ReflectiveOperationException
+    {
+        Object settings = inventorySettings();
+        return settings != null && (boolean) settingsEnabled.invoke(settings);
+    }
+
+    private static Object inventorySettings() throws IllegalAccessException
+    {
+        return inventoryComponent == null ? null : componentSettings.get(inventoryComponent);
     }
 
     public static int[] readSlotOffset()
     {
-        if (!hasInventoryComponent()) return null;
+        if (!PRESENT) return null;
         try
         {
-            Object settings = COMPONENT_SETTINGS_FIELD.get(cachedInventoryComponent);
-            if (settings == null) return null;
-            return new int[]{
-                SETTINGS_SLOT_X_FIELD.getInt(settings),
-                SETTINGS_SLOT_Y_FIELD.getInt(settings)
-            };
+            Object settings = inventorySettings();
+            return settings == null ? null : new int[]{slotX.getInt(settings), slotY.getInt(settings)};
         }
-        catch (Throwable t) { return null; }
+        catch (ReflectiveOperationException e)
+        {
+            return failed(e, null);
+        }
     }
 
-    public static boolean nudgeSlot(int dx, int dy)
+    public static void nudgeSlot(int dx, int dy)
     {
-        if (!hasInventoryComponent()) return false;
+        if (!PRESENT) return;
         try
         {
-            Object settings = COMPONENT_SETTINGS_FIELD.get(cachedInventoryComponent);
-            if (settings == null) return false;
-            int newX = SETTINGS_SLOT_X_FIELD.getInt(settings) + dx;
-            int newY = SETTINGS_SLOT_Y_FIELD.getInt(settings) + dy;
-            SETTINGS_SLOT_X_FIELD.setInt(settings, newX);
-            SETTINGS_SLOT_Y_FIELD.setInt(settings, newY);
-            SAVE_STATE_METHOD.invoke(null);
-            return true;
+            Object settings = inventorySettings();
+            if (settings == null) return;
+            slotX.setInt(settings, slotX.getInt(settings) + dx);
+            slotY.setInt(settings, slotY.getInt(settings) + dy);
+            saveState.invoke(null);
         }
-        catch (Throwable t) { return false; }
+        catch (ReflectiveOperationException e)
+        {
+            failed(e, null);
+        }
     }
 
-    public static boolean tryHandleSlotClick(
-        net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> child,
-        double cmx, double cmy, int button)
+    private static <T> T failed(ReflectiveOperationException e, T fallback)
     {
-        if (!PRESENT || child == null) return false;
-        if (button != 0 && button != 1) return false;
+        WindowedGuisMod.LOGGER.error("TrashSlot failed", e);
+        return fallback;
+    }
+
+    public static void afterInit(AbstractContainerScreen<?> child)
+    {
+        if (!PRESENT) return;
         try
         {
-            Object trashSlot = HANDLER_TRASH_SLOT_FIELD.get(null);
-            if (!(trashSlot instanceof net.minecraft.world.inventory.Slot slot)) return false;
-
-            if (cmx < slot.x - 1 || cmx >= slot.x + 17
-                || cmy < slot.y - 1 || cmy >= slot.y + 17) return false;
-
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.player == null || mc.player.containerMenu == null) return false;
-
-            Object provider = CONFIG_GET_DELETION_PROVIDER.invoke(null);
-            if (provider == null) return false;
-
-            net.minecraft.world.item.ItemStack carried = mc.player.containerMenu.getCarried();
-            boolean isRightClick = (button == 1);
-            if (carried.isEmpty())
+            if (child instanceof InventoryScreen)
             {
-                PROVIDER_UNDELETE_LAST.invoke(provider, mc.player, trashSlot, isRightClick);
+                Object current = handlerComponent.get(null);
+                inventoryComponent = current != null && componentScreen.get(current) == child ? current : null;
             }
             else
             {
-                PROVIDER_DELETE_MOUSE.invoke(provider, mc.player, carried, trashSlot, isRightClick);
+                handlerHint.set(null, null);
             }
-            return true;
+            handlerComponent.set(null, null);
+            handlerSettings.set(null, noSettings);
         }
-        catch (Throwable t)
+        catch (ReflectiveOperationException e)
         {
-            return false;
+            failed(e, null);
         }
     }
 
-    private static long lastLogMs;
-
-    public static Token beforeChildRender(AbstractContainerScreen<?> child)
+    public static int slotY(AbstractContainerScreen<?> child)
     {
-        if (!PRESENT || child == null) return null;
+        if (!PRESENT) return NOT_SHOWN;
         try
         {
-            Object current = HANDLER_COMPONENT_FIELD.get(null);
-
-            if (current != null)
-            {
-                Object boundScreen = COMPONENT_SCREEN_FIELD.get(current);
-                if (boundScreen instanceof InventoryScreen)
-                {
-                    cachedInventoryComponent = current;
-                }
-            }
-
-            if (child instanceof InventoryScreen inv)
-            {
-
-                Object useComponent = null;
-                String why = "";
-                if (cachedInventoryComponent != null
-                    && COMPONENT_SCREEN_FIELD.get(cachedInventoryComponent) == inv)
-                {
-                    useComponent = cachedInventoryComponent;
-                    why = "cache-match";
-                }
-                else if (current != null
-                         && COMPONENT_SCREEN_FIELD.get(current) == inv)
-                {
-                    useComponent = current;
-                    why = "current-match";
-                }
-
-                long now = System.currentTimeMillis();
-                if (now - lastLogMs > 1000)
-                {
-                    lastLogMs = now;
-                    Object cachedScreen = cachedInventoryComponent == null
-                        ? null : COMPONENT_SCREEN_FIELD.get(cachedInventoryComponent);
-                    Object currentScreen = current == null
-                        ? null : COMPONENT_SCREEN_FIELD.get(current);
-                    me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                        "[WG-trash] child={}@{} cached.screen={}@{} current.screen={}@{} → {}",
-                        child.getClass().getSimpleName(),
-                        System.identityHashCode(child),
-                        cachedScreen == null ? "null" : cachedScreen.getClass().getSimpleName(),
-                        System.identityHashCode(cachedScreen),
-                        currentScreen == null ? "null" : currentScreen.getClass().getSimpleName(),
-                        System.identityHashCode(currentScreen),
-                        useComponent == null ? "SUPPRESS" : ("DRAW (" + why + ")"));
-                }
-                Object originalSettings = HANDLER_SETTINGS_FIELD.get(null);
-                int savedWidth = inv.width;
-                int savedHeight = inv.height;
-                if (useComponent == null)
-                {
-                    HANDLER_COMPONENT_FIELD.set(null, null);
-                    return new Token(current, originalSettings, inv, savedWidth, savedHeight);
-                }
-                HANDLER_COMPONENT_FIELD.set(null, useComponent);
-
-                Object useSettings = COMPONENT_SETTINGS_FIELD.get(useComponent);
-                if (useSettings != null)
-                {
-                    HANDLER_SETTINGS_FIELD.set(null, useSettings);
-                }
-
-                inv.width = savedWidth + WORKSPACE_PAD_RIGHT;
-                inv.height = savedHeight + WORKSPACE_PAD_BOTTOM;
-                return new Token(current, originalSettings, inv, savedWidth, savedHeight);
-            }
-            else
-            {
-                Object originalSettings = HANDLER_SETTINGS_FIELD.get(null);
-
-                HANDLER_COMPONENT_FIELD.set(null, null);
-                return new Token(current, originalSettings, null, 0, 0);
-            }
+            return showsTrashSlot(child) && isEnabled() && handlerTrashSlot.get(null) instanceof Slot slot ? slot.y : NOT_SHOWN;
         }
-        catch (Throwable t)
+        catch (ReflectiveOperationException e)
         {
-            return null;
+            return failed(e, NOT_SHOWN);
         }
     }
 
-    public static void afterChildRender(Token tok)
+    public static boolean isOver(AbstractContainerScreen<?> child, double x, double y)
     {
-        if (tok == null || !PRESENT) return;
+        if (!PRESENT) return false;
         try
         {
-            HANDLER_COMPONENT_FIELD.set(null, tok.originalStatic);
-            HANDLER_SETTINGS_FIELD.set(null, tok.originalSettings);
-            if (tok.inv != null)
-            {
-                tok.inv.width = tok.savedWidth;
-                tok.inv.height = tok.savedHeight;
-            }
+            return showsTrashSlot(child) && isEnabled() && handlerTrashSlot.get(null) instanceof Slot slot
+                && x >= slot.x - 1 && x < slot.x + 17 && y >= slot.y - 1 && y < slot.y + 17;
         }
-        catch (Throwable ignored) {}
-    }
-
-    public static final class Token
-    {
-        final Object originalStatic;
-        final Object originalSettings;
-        final InventoryScreen inv;
-        final int savedWidth;
-        final int savedHeight;
-
-        Token(Object originalStatic, Object originalSettings,
-              InventoryScreen inv, int savedWidth, int savedHeight)
+        catch (ReflectiveOperationException e)
         {
-            this.originalStatic = originalStatic;
-            this.originalSettings = originalSettings;
-            this.inv = inv;
-            this.savedWidth = savedWidth;
-            this.savedHeight = savedHeight;
+            return failed(e, false);
         }
     }
+
+    public static Token enter(AbstractContainerScreen<?> child)
+    {
+        if (!PRESENT) return null;
+        try
+        {
+            Token token = new Token(handlerComponent.get(null), handlerSettings.get(null), handlerHint.get(null));
+            handlerHint.set(null, null);
+            boolean shown = showsTrashSlot(child);
+            handlerComponent.set(null, shown ? inventoryComponent : null);
+            handlerSettings.set(null, shown ? inventorySettings() : noSettings);
+            return token;
+        }
+        catch (ReflectiveOperationException e)
+        {
+            return failed(e, null);
+        }
+    }
+
+    public static void exit(Token token)
+    {
+        if (token == null) return;
+        try
+        {
+            handlerComponent.set(null, token.component);
+            handlerSettings.set(null, token.settings);
+            if (handlerHint.get(null) == null) handlerHint.set(null, token.hint);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            failed(e, null);
+        }
+    }
+
+    public static void render(AbstractContainerScreen<?> child, Runnable action)
+    {
+        Token token = enter(child);
+        int width = child.width;
+        int height = child.height;
+        try
+        {
+            if (PRESENT && showsTrashSlot(child))
+            {
+                child.width += WORKSPACE_PAD_RIGHT;
+                child.height += WORKSPACE_PAD_BOTTOM;
+            }
+            action.run();
+        }
+        finally
+        {
+            child.width = width;
+            child.height = height;
+            exit(token);
+        }
+    }
+
+    public record Token(Object component, Object settings, Object hint) {}
 }

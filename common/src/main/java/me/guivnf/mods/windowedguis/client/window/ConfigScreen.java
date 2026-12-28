@@ -4,7 +4,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
-import me.guivnf.mods.windowedguis.config.WindowedGuisServerConfig;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -16,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 
 public class ConfigScreen extends Screen
@@ -35,7 +33,6 @@ public class ConfigScreen extends Screen
     public ConfigScreen(Screen parent)
     {
         super(Component.literal("WindowedGuis Config"));
-
     }
 
     @Override
@@ -52,13 +49,6 @@ public class ConfigScreen extends Screen
             WindowedGuisConfig.MIN_MAX_VISIBLE_TABS,
             WindowedGuisConfig.MAX_MAX_VISIBLE_TABS,
             v -> WindowedGuisConfig.maxVisibleTabs = v));
-
-        addRow(new DoubleSlider(x, 0, w, 20,
-            "Auto-close Distance (0 = off)",
-            WindowedGuisServerConfig.autoCloseDistance,
-            0.0,
-            WindowedGuisServerConfig.MAX_AUTO_CLOSE_DISTANCE,
-            v -> WindowedGuisServerConfig.autoCloseDistance = v));
 
         addRow(boolButton(x, 0, w, 20,
             "Hide Taskbar Entirely",
@@ -150,7 +140,6 @@ public class ConfigScreen extends Screen
     public void onClose()
     {
         WindowedGuisConfig.save();
-        WindowedGuisServerConfig.save();
 
         minecraft.setScreen(null);
     }
@@ -232,14 +221,14 @@ public class ConfigScreen extends Screen
         int trackTop = VIEWPORT_TOP;
         int trackBottom = viewportBottom;
         int trackH = Math.max(1, trackBottom - trackTop);
-        gg.fill( sx, trackTop, sx + 6, trackBottom, 0x66000000);
+        gg.fill(sx, trackTop, sx + 6, trackBottom, 0x66000000);
 
         int total = scrollRows.size();
         int thumbH = Math.max(12, (int) ((long) trackH * visibleRows / total));
         int travel = trackH - thumbH;
         int thumbY = trackTop + (maxScrollRow == 0 ? 0 : (int) ((long) travel * scrollRow / maxScrollRow));
-        gg.fill( sx, thumbY, sx + 6, thumbY + thumbH, 0xFFAAAAAA);
-        gg.fill( sx, thumbY, sx + 6, thumbY + 1, 0xFFFFFFFF);
+        gg.fill(sx, thumbY, sx + 6, thumbY + thumbH, 0xFFAAAAAA);
+        gg.fill(sx, thumbY, sx + 6, thumbY + 1, 0xFFFFFFFF);
     }
 
     private static Button boolButton(int x, int y, int w, int h, String label,
@@ -254,46 +243,6 @@ public class ConfigScreen extends Screen
     private static Component fmtBool(String label, boolean v)
     {
         return Component.literal(label + ": " + (v ? "ON" : "OFF"));
-    }
-
-    private static final class DoubleSlider extends AbstractSliderButton
-    {
-        private final String label;
-        private final double min, max;
-        private final DoubleConsumer onChange;
-
-        DoubleSlider(int x, int y, int w, int h, String label, double initial,
-                     double min, double max, DoubleConsumer onChange)
-        {
-            super(x, y, w, h, Component.literal(""),
-                (initial - min) / Math.max(0.0001, max - min));
-            this.label = label;
-            this.min = min;
-            this.max = max;
-            this.onChange = onChange;
-            updateMessage();
-        }
-
-        private double current()
-        {
-            double raw = min + value * (max - min);
-
-            return Math.round(raw * 2.0) / 2.0;
-        }
-
-        @Override
-        protected void updateMessage()
-        {
-            double v = current();
-            String suffix = v == 0.0 ? "off" : (String.format("%.1f blocks", v));
-            setMessage(Component.literal(label + ": " + suffix));
-        }
-
-        @Override
-        protected void applyValue()
-        {
-            onChange.accept(current());
-        }
     }
 
     private static final class IntSlider extends AbstractSliderButton
@@ -331,5 +280,4 @@ public class ConfigScreen extends Screen
             onChange.accept(current());
         }
     }
-
 }

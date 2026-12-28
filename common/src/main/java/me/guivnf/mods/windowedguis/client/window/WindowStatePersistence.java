@@ -1,14 +1,13 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import me.guivnf.mods.windowedguis.compat.McCompat;
-
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.architectury.platform.Platform;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
-import net.minecraft.core.Registry;
+import me.guivnf.mods.windowedguis.compat.McCompat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 
@@ -51,8 +50,7 @@ public final class WindowStatePersistence
         if (key instanceof Class<?> c) return "class:" + c.getName();
         if (key instanceof Item item)
         {
-            ResourceLocation id = McCompat.itemKey(item);
-            return id == null ? null : "item:" + id;
+            return "item:" + McCompat.itemKey(item);
         }
         return null;
     }
@@ -64,7 +62,7 @@ public final class WindowStatePersistence
         {
             String fqcn = s.substring("class:".length());
             try { return Class.forName(fqcn, false, WindowStatePersistence.class.getClassLoader()); }
-            catch (Throwable ignored) { return null; }
+            catch (ClassNotFoundException | LinkageError e) { return null; }
         }
         if (s.startsWith("item:"))
         {
@@ -87,7 +85,7 @@ public final class WindowStatePersistence
             if (states != null)
             {
                 Map<Object, WindowManager.WindowState> dst = WindowManager.rawStates();
-                for (Map.Entry<String, com.google.gson.JsonElement> e : states.entrySet())
+                for (Map.Entry<String, JsonElement> e : states.entrySet())
                 {
                     Object k = decodeKey(e.getKey());
                     if (k == null) continue;
@@ -105,7 +103,7 @@ public final class WindowStatePersistence
             if (colors != null)
             {
                 Map<Object, Integer> dst = WindowManager.rawTabColors();
-                for (Map.Entry<String, com.google.gson.JsonElement> e : colors.entrySet())
+                for (Map.Entry<String, JsonElement> e : colors.entrySet())
                 {
                     Object k = decodeKey(e.getKey());
                     if (k == null) continue;

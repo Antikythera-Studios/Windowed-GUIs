@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## Unreleased
+
+### Added
+  - The recipe book works inside windows, one open book per crafting type
+  - JEI integration on Fabric
+  - REI and EMI move out of the way of the taskbar and follow its height, like JEI already did
+  - Inventory Profiles Next buttons in every window, each acting on its own container
+  - A tray at the right end of the taskbar for buttons that other mods attach to every container, such as the Mindful Darkness theme switch and the Inventory Profiles Next settings
+
+### Changed
+  - All open containers now share one server-side session with a single cursor and a single sync state, replacing the previous per-window tracking
+  - Mods are supported through the regular container pipeline; the dedicated Sophisticated Core, FTB Library and Dark Mode Everywhere code is gone
+  - Containers opened from an item in hand stay tied to that exact item while they are open
+  - The settings button moved to the left end of the taskbar
+  - Players without the mod get regular container behaviour on servers that have it
+  - The server and the client need the same version of the mod
+
+### Removed
+  - The "Auto-close Distance" option; each container's own range check decides when it closes
+
+### Fixed
+  - Items disappearing, duplicating or turning into ghost items when moved between windows
+  - Windows opening for the wrong block, or twice for the same one, when opening containers quickly on a laggy server
+  - TrashSlot deleting or restoring items when clicking in a window that does not show the trash slot, or while the slot is turned off
+  - Crafting results going out of sync with several crafting windows open
+  - Results of crafting upgrades, such as the ones for Sophisticated Backpacks, disappearing after taking one
+  - Containers that keep extra slots apart from their main ones, such as upgrade slots, failing halfway through an update
+  - Side buttons, tabs and other widgets drawn outside a container's frame not receiving clicks
+  - The merge highlight growing past the window it belongs to, or off the screen
+  - Tanks, scroll lists and other clipped areas being cut off in moved or scaled windows
+  - Closing a window while holding an item throwing that item on the ground
+  - Windows and the merge highlight misbehaving when a container closes, or Esc is pressed, in the middle of a drag
+  - Inventory Profiles Next buttons covering slots, floating on the desktop or running off the screen
+  - TrashSlot showing a stray slot on the desktop and repeating its hints for every window
+  - FTB Library sidebar buttons repeating inside every window opened after the first
+  - Some modded blocks, such as placed Sophisticated Backpacks, showing a paper icon in the taskbar
+  - Inventories replaced by other mods showing a paper icon and a "Crafting" label in the taskbar
+  - Decorations that mods draw on slots, such as the Inventory Profiles Next lock and hotbar marks, floating next to windows instead of sitting on their slots
+  - Item lists overlapping when several recipe viewers are installed; REI now steps aside for EMI or JEI
+  - JEI drawing a second item list next to a window
+  - The empty Inventory Profiles Next profile bar covering the hotbar when there are no profiles
+  - A container opened from the world right after clicking inside a window replacing that window
+
 ## 20.1.0 - 2026-09-03
 
 ### Added

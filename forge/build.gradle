@@ -17,6 +17,31 @@ loom {
     }
 }
 
+sourceSets {
+    selftest {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
+loom {
+    mods {
+        main { sourceSet "main" }
+        selftest { sourceSet "selftest" }
+    }
+    runs {
+        selftest {
+            client()
+            source "selftest"
+            runDir "run/selftest"
+            vmArgs "-Xmx3G"
+            ["only", "rounds", "steps"].each { k ->
+                if (project.hasProperty("wg." + k)) property "wg." + k, project.property("wg." + k).toString()
+            }
+        }
+    }
+}
+
 configurations {
     common
     shadowCommon
@@ -29,6 +54,7 @@ dependencies {
     forge "net.minecraftforge:forge:${project.mc_version}-${project.forge_version}"
 
     modApi "dev.architectury:architectury-forge:${project.architectury_version}"
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-forge:${project.rei_version}") { transitive false }
 
     common(project(path: ":common", configuration: "namedElements")) { transitive false }
     shadowCommon(project(path: ":common", configuration: "transformProductionForge")) { transitive false }
@@ -58,6 +84,18 @@ processResources {
     filesMatching("META-INF/mods.toml") {
         expand modProps
     }
+}
+
+tasks.register("selftestDevJar", Jar) {
+    from sourceSets.selftest.output
+    archiveClassifier = "selftest-dev"
+}
+
+tasks.register("selftestJar", net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn selftestDevJar
+    input.set selftestDevJar.archiveFile
+    classpath.from sourceSets.selftest.compileClasspath
+    archiveClassifier = "selftest"
 }
 
 sourcesJar {
