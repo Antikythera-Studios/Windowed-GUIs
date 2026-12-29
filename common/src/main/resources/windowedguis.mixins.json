@@ -13,6 +13,7 @@
     "ServerPlayerMixin"
   ],
   "client": [
+    "AbstractContainerScreenSlotMixin",
     "AbstractContainerScreenTooltipMixin",
     "BlockableEventLoopMixin",
     "ClientPacketListenerMixin",
@@ -23,6 +24,7 @@
     "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
     "RecipeBookComponentMixin",
+    "ReiSearchFieldMixin",
     "RenderSystemMixin",
     "ScreenMixin",
     "accessor.AbstractContainerScreenAccessor",

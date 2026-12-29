@@ -30,16 +30,21 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
 {
     private static final int NO_BUTTON = -1;
     private static final int FAR_AWAY = -9999;
-    private static final int TASKBAR_BORDER = 2;
     private static final int ATTACHMENT_SPACE = 24;
 
     private final List<Window> windows = new ArrayList<>();
+    private static final int TRASH_SLOT_REACH = 32;
     private final Tray tray = new Tray(this);
+    private final SearchPopup search = new SearchPopup();
+    private final RenamePopup rename = new RenamePopup();
+    private final PeekView peek = new PeekView();
+    private final SavedPixels bar = new SavedPixels();
     private Window focused;
     private Window pressed;
     private AbstractContainerMenu frontMenu;
     private boolean pendingHideAll;
     private boolean widgetsMixed;
+    private boolean openedByKey;
     private List<?> profileButtons;
     private int capturedButton = NO_BUTTON;
 
@@ -68,7 +73,7 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
 
     public Slot findSlotAt(double mx, double my)
     {
-        Window window = Taskbar.wantsMouseAt(mx, my) ? null : topAt(mx, my);
+        Window window = Taskbar.wantsMouseAt(mx, my) || isOverPopup(mx, my) ? null : topAt(mx, my);
         return window == null ? null : window.findSlotAt(mx, my);
     }
 
@@ -95,6 +100,8 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     @Override
     public GuiEventListener getFocused()
     {
+        if (rename.isTyping()) return rename.box;
+        if (search.isTyping()) return search.box;
         GuiEventListener own = super.getFocused();
         if (own != null || focused == null || focused.getChild() == null) return own;
         return hasFocusedTextInput(focused.getChild()) ? focused.getChild().getFocused() : null;
@@ -103,7 +110,7 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     public List<Rect2i> getReservedAreas()
     {
         List<Rect2i> areas = OverlayWidgets.bounds(this);
-        if (Taskbar.visibleHeight() > 0) areas.add(new Rect2i(0, 0, width, Taskbar.visibleHeight() + TASKBAR_BORDER));
+        if (Taskbar.reservedSize() > 0) areas.add(Taskbar.bar().toRect());
         return areas;
     }
 
@@ -194,7 +201,33 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
 
     public boolean isOverOwnArea(double mx, double my)
     {
-        return Taskbar.wantsMouseAt(mx, my) || topAt(mx, my) != null;
+        return Taskbar.wantsMouseAt(mx, my) || isOverPopup(mx, my) || topAt(mx, my) != null;
+    }
+
+    private boolean isOverPopup(double mx, double my)
+    {
+        return search.contains(mx, my) || rename.contains(mx, my);
+    }
+
+    boolean isSearching()
+    {
+        return search.isOpen();
+    }
+
+    void toggleSearch()
+    {
+        if (search.isOpen()) search.close();
+        else search.open();
+    }
+
+    void rename(Window window)
+    {
+        rename.open(window);
+    }
+
+    void renderSearchResult(GuiGraphics gg, Slot slot)
+    {
+        search.renderSlot(gg, slot);
     }
 
     public boolean ownsMouse(double mx, double my)
@@ -225,6 +258,8 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     @Override
     protected void init()
     {
+        width = Taskbar.workArea().right();
+        height = Taskbar.workArea().bottom();
         super.init();
         WindowManager.restoreHidden(this);
         scheduleWidgetSeparation();
@@ -235,10 +270,18 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
         widgetsMixed = true;
     }
 
+    private void followTaskbar()
+    {
+        Area space = Taskbar.workArea();
+        if (Taskbar.isResizing() || width == space.right() && height == space.bottom()) return;
+        resize(minecraft, Taskbar.screenWidth(), Taskbar.screenHeight());
+    }
+
     private void separateWidgets()
     {
         if (!widgetsMixed) return;
         widgetsMixed = false;
+        OverlayWidgets.removeStacked(this);
         TrashSlotCompat.afterInit(this);
         profileButtons = InventoryProfilesCompat.createDesktopButtons(this);
         OverlayWidgets.rememberBounds(this);
@@ -312,6 +355,14 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
         }
     }
 
+    private List<PixelArea> coveredBar()
+    {
+        if (Taskbar.reservedSize() == 0) return List.of();
+        Area area = Taskbar.bar();
+        boolean covered = peek.isVisible() || windows.stream().anyMatch(window -> window.outerArea().grown(TRASH_SLOT_REACH).overlap(area) > 0);
+        return covered ? List.of(PixelArea.of(area)) : List.of();
+    }
+
     private static void clearDepth()
     {
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
@@ -320,12 +371,16 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     @Override
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
+        followTaskbar();
         separateWidgets();
+        peek.captureWorld(gg);
+        Taskbar.update(mouseX, mouseY, search.isTyping());
         tray.layout(profileButtons != null && !profileButtons.isEmpty());
 
         boolean taskbarCovers = Taskbar.wantsMouseAt(mouseX, mouseY);
-        Window hovered = taskbarCovers ? null : topAt(mouseX, mouseY);
-        boolean mouseInEmptyDesktop = !taskbarCovers && hovered == null;
+        boolean popupCovers = isOverPopup(mouseX, mouseY);
+        Window hovered = taskbarCovers || popupCovers || peek.isActive() ? null : topAt(mouseX, mouseY);
+        boolean mouseInEmptyDesktop = !taskbarCovers && !popupCovers && !peek.isActive() && hovered == null;
         int overlayMx = mouseInEmptyDesktop ? mouseX : FAR_AWAY;
         int overlayMy = mouseInEmptyDesktop ? mouseY : FAR_AWAY;
 
@@ -333,11 +388,14 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
         withCursor(mouseInEmptyDesktop, () ->
         {
             renderBackground(gg);
-            Taskbar.renderBackground(gg);
+            if (Taskbar.reservedSize() > 0) Taskbar.renderBackground(gg);
             clearDepth();
             OverlayWidgets.hideDuring(this, () -> withoutFrame(() -> super.render(gg, overlayMx, overlayMy, partial)));
         });
         OverlayWidgets.render(this, gg, overlayMx, overlayMy, partial);
+        List<PixelArea> covered = coveredBar();
+        gg.flush();
+        bar.save(covered);
         clearDepth();
 
         for (int i = 0; i < windows.size(); i++)
@@ -346,6 +404,7 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
             Window w = windows.get(i);
 
             boolean canSeeMouse = mouseInEmptyDesktop || w == hovered || w.getChild() instanceof InventoryScreen;
+            if (ShiftTarget.is(w)) w.renderShiftTarget(gg);
             int mx = canSeeMouse ? mouseX : FAR_AWAY;
             int my = canSeeMouse ? mouseY : FAR_AWAY;
             w.render(gg, mx, my, partial);
@@ -363,11 +422,22 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
         }
 
         clearDepth();
-        Taskbar.render(gg, mouseX, mouseY, partial);
+        WindowSnap.render(gg);
+        peek.renderWorld(gg, gg.guiWidth(), gg.guiHeight());
+        gg.flush();
+        covered.forEach(bar::restore);
+
+        clearDepth();
+        if (Taskbar.reservedSize() == 0) Taskbar.renderBackground(gg);
+        Taskbar.render(gg, mouseX, mouseY, focused);
         tray.render(gg, mouseX, mouseY, partial);
 
         clearDepth();
-        if (Taskbar.wantsMouseAt(mouseX, mouseY))
+        search.render(gg, mouseX, mouseY, partial);
+        rename.render(gg, mouseX, mouseY, partial);
+
+        clearDepth();
+        if (taskbarCovers)
         {
             Taskbar.renderTooltip(gg, mouseX, mouseY);
         }
@@ -389,13 +459,14 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     public boolean mouseClicked(double mx, double my, int button)
     {
         pressed = null;
+        if (rename.mouseClicked(mx, my, button) || search.mouseClicked(mx, my, button)) return true;
         if (Taskbar.wantsMouseAt(mx, my))
         {
             capturedButton = button;
             if (Taskbar.mouseClicked(mx, my, button)) return true;
         }
 
-        if (tray.mouseClicked(mx, my, button)) return true;
+        if (tray.mouseClicked(mx, my, button) || peek.isActive()) return true;
 
         Window onTop = tray.contains(mx, my) ? null : topAt(mx, my);
         if (onTop == null)
@@ -436,14 +507,14 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy)
     {
         if (Taskbar.isResizing()
-            && Taskbar.mouseDragged(mx, my, button, dx, dy)) return true;
+            && Taskbar.mouseDragged(mx, my, button)) return true;
         return windows.contains(pressed) && pressed.mouseDragged(mx, my, button, dx, dy);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta)
     {
-        Window hit = topAt(mx, my);
+        Window hit = isOverPopup(mx, my) || peek.isActive() ? null : topAt(mx, my);
         return hit != null && hit.mouseScrolled(mx, my, delta);
     }
 
@@ -451,6 +522,8 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     public boolean keyPressed(int key, int scancode, int mods)
     {
         Minecraft mc = Minecraft.getInstance();
+        if (rename.keyPressed(key, scancode, mods) || search.keyPressed(key, scancode, mods)) return true;
+        if (!isTypingInWindow() && useKey(key, scancode)) return true;
 
         if (key == GLFW.GLFW_KEY_ESCAPE)
         {
@@ -461,7 +534,7 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
 
         if (mc.options.keyInventory.matches(key, scancode))
         {
-            if (focused != null && hasFocusedTextInput(focused.getChild())
+            if (isTypingInWindow()
                 && focused.keyPressed(key, scancode, mods))
             {
                 return true;
@@ -475,9 +548,27 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
         return target != null && target.keyPressed(key, scancode, mods);
     }
 
+    private boolean isTypingInWindow()
+    {
+        return focused != null && hasFocusedTextInput(focused.getChild());
+    }
+
+    private boolean useKey(int key, int scancode)
+    {
+        if (WindowKeys.PEEK.matches(key, scancode)) peek.setHeld(true);
+        else if (WindowKeys.SEARCH.matches(key, scancode))
+        {
+            openedByKey = true;
+            toggleSearch();
+        }
+        else if (WindowKeys.TIDY.matches(key, scancode)) WindowManager.tidy();
+        else return false;
+        return true;
+    }
+
     private Window keyTarget()
     {
-        if (focused != null && hasFocusedTextInput(focused.getChild())) return focused;
+        if (isTypingInWindow()) return focused;
         Minecraft mc = Minecraft.getInstance();
         double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
         double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
@@ -500,6 +591,8 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     @Override
     public boolean keyReleased(int key, int scancode, int mods)
     {
+        if (WindowKeys.PEEK.matches(key, scancode)) peek.setHeld(false);
+        if (rename.isTyping() || search.isTyping()) return true;
         Window target = keyTarget();
         return target != null && target.keyReleased(key, scancode, mods);
     }
@@ -507,6 +600,12 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     @Override
     public boolean charTyped(char c, int mods)
     {
+        if (openedByKey)
+        {
+            openedByKey = false;
+            return true;
+        }
+        if (rename.charTyped(c, mods) || search.charTyped(c, mods)) return true;
         return focused != null && focused.charTyped(c, mods);
     }
 
@@ -529,6 +628,9 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
             Minecraft.getInstance().setScreen(null);
             return;
         }
+        search.tick();
+        rename.tick();
+        openedByKey = false;
         for (Window w : new ArrayList<>(windows)) w.tick();
 
         for (Window w : new ArrayList<>(WindowManager.getMinimized())) w.tick();
@@ -546,6 +648,9 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     public void removed()
     {
         WindowManager.cancelDrag();
+        peek.setHeld(false);
+        peek.release();
+        bar.release();
         List<Window> copy = new ArrayList<>(windows);
         windows.clear();
         focused = null;

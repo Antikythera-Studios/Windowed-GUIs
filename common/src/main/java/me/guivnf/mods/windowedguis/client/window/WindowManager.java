@@ -6,6 +6,7 @@ import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import me.guivnf.mods.windowedguis.server.MenuLink;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -15,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -286,6 +288,26 @@ public final class WindowManager
             desktop = new DesktopScreen(Minecraft.getInstance().player);
         }
         return desktop;
+    }
+
+    static boolean isSearching()
+    {
+        return desktop != null && desktop.isSearching();
+    }
+
+    static void toggleSearch()
+    {
+        if (desktop != null) desktop.toggleSearch();
+    }
+
+    static void tidy()
+    {
+        if (desktop != null) WindowPlacement.tidy(desktop.getWindows());
+    }
+
+    public static void renderSearchResult(GuiGraphics gg, Slot slot)
+    {
+        if (desktop != null && renderingInWindow) desktop.renderSearchResult(gg, slot);
     }
 
     private static void watchTextures()

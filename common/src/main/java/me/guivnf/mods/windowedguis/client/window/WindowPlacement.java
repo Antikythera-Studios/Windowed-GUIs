@@ -1,35 +1,42 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import net.minecraft.client.Minecraft;
-
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 final class WindowPlacement
 {
-    private static final int GAP = 4;
+    static final int GAP = 4;
 
     private WindowPlacement() {}
 
+    record Spot(int x, int y) {}
+
+    private record Row(List<Window> windows, int width, int height) {}
+
     static Spot findSpot(Window window, List<Window> others)
     {
-        Minecraft mc = Minecraft.getInstance();
         List<Area> taken = others.stream()
             .filter(other -> other != window && other.isPlaced() && !other.isMinimized())
-            .map(other -> Area.of(other, other.x(), other.y())).toList();
-        int maxX = Math.max(0, mc.getWindow().getGuiScaledWidth() - window.outerWidth());
-        int maxY = mc.getWindow().getGuiScaledHeight() - window.outerHeight();
-        int minY = Taskbar.visibleHeight() + window.chromeRise();
-        Spot middle = new Spot(maxX / 2, Math.max(minY, maxY / 2));
+            .map(Window::outerArea).toList();
+        Area space = Taskbar.workArea();
+        int width = window.outerWidth();
+        int height = window.outerHeight();
+        int rise = window.topRise();
+        int minX = space.x();
+        int maxX = Math.max(minX, space.right() - width);
+        int minY = space.y() + rise;
+        int maxY = Math.max(minY, space.bottom() - height);
+        Spot middle = new Spot((minX + maxX) / 2, Math.max(minY, space.y() + (space.height() - height) / 2));
 
-        List<Integer> columns = new ArrayList<>(List.of(middle.x(), 0, maxX));
-        List<Integer> rows = new ArrayList<>(List.of(middle.y(), minY, Math.max(minY, maxY)));
+        List<Integer> columns = new ArrayList<>(List.of(middle.x(), minX, maxX));
+        List<Integer> rows = new ArrayList<>(List.of(middle.y(), minY, maxY));
         for (Area area : taken)
         {
             columns.add(area.right() + GAP);
-            columns.add(area.left() - GAP - window.outerWidth());
-            rows.add(area.bottom() + GAP + window.chromeRise());
-            rows.add(area.top() - GAP - window.outerHeight());
+            columns.add(area.x() - GAP - width);
+            rows.add(area.bottom() + GAP + rise);
+            rows.add(area.y() - GAP - height);
         }
 
         Spot best = middle;
@@ -38,10 +45,10 @@ final class WindowPlacement
         {
             for (int y : rows)
             {
-                if (x < 0 || x > maxX || y < minY || y > Math.max(minY, maxY)) continue;
-                Area area = Area.of(window, x, y);
+                if (x < minX || x > maxX || y < minY || y > maxY) continue;
+                Area area = new Area(x, y - rise, width, height + rise);
                 long covered = taken.stream().mapToLong(area::overlap).sum();
-                long cost = covered * maxDistance(mc) + Math.abs(x - middle.x()) + Math.abs(y - middle.y());
+                long cost = covered * (space.width() + space.height()) + Math.abs(x - middle.x()) + Math.abs(y - middle.y());
                 if (cost >= bestCost) continue;
                 bestCost = cost;
                 best = new Spot(x, y);
@@ -50,25 +57,68 @@ final class WindowPlacement
         return best;
     }
 
-    private static long maxDistance(Minecraft mc)
+    static void tidy(List<Window> windows)
     {
-        return mc.getWindow().getGuiScaledWidth() + mc.getWindow().getGuiScaledHeight();
+        List<Window> movable = windows.stream().filter(window -> !window.isPinned() && !window.isMinimized())
+            .sorted(Comparator.comparingInt((Window window) -> window.y() / 64).thenComparingInt(Window::x)).toList();
+        if (windows.stream().anyMatch(Window::isPinned)) tidyAround(movable, windows);
+        else tidyInRows(movable);
     }
 
-    record Spot(int x, int y) {}
-
-    private record Area(int left, int top, int right, int bottom)
+    private static void tidyAround(List<Window> movable, List<Window> all)
     {
-        static Area of(Window window, int x, int y)
+        List<Window> placed = new ArrayList<>(all);
+        placed.removeAll(movable);
+        for (Window window : movable)
         {
-            return new Area(x, y - window.chromeRise(), x + window.outerWidth(), y + window.outerHeight());
+            Spot spot = findSpot(window, placed);
+            window.moveTo(spot.x(), spot.y());
+            placed.add(window);
         }
+    }
 
-        long overlap(Area other)
+    private static void tidyInRows(List<Window> windows)
+    {
+        Area space = Taskbar.workArea();
+        List<Row> rows = rows(windows, space.width());
+        int total = rows.stream().mapToInt(Row::height).sum() + GAP * (rows.size() - 1);
+        int overflow = Math.max(0, total - space.height());
+        int pull = rows.size() < 2 ? 0 : (overflow + rows.size() - 2) / (rows.size() - 1);
+        int y = space.y() + Math.max(0, (space.height() - total) / 2);
+        for (Row row : rows)
         {
-            long width = Math.min(right, other.right) - Math.max(left, other.left);
-            long height = Math.min(bottom, other.bottom) - Math.max(top, other.top);
-            return width <= 0 || height <= 0 ? 0 : width * height;
+            int x = space.x() + Math.max(0, (space.width() - row.width()) / 2);
+            for (Window window : row.windows())
+            {
+                window.moveTo(x + window.leftReach(), y + window.topRise());
+                x += window.leftReach() + window.outerWidth() + GAP;
+            }
+            y += Math.max(0, row.height() + GAP - pull);
         }
+        if (pull > 0) rows.forEach(row -> row.windows().forEach(WindowManager::focusOrRestore));
+    }
+
+    private static List<Row> rows(List<Window> windows, int space)
+    {
+        List<Row> rows = new ArrayList<>();
+        List<Window> current = new ArrayList<>();
+        int width = 0;
+        int height = 0;
+        for (Window window : windows)
+        {
+            int needed = window.leftReach() + window.outerWidth();
+            if (!current.isEmpty() && width + GAP + needed > space)
+            {
+                rows.add(new Row(current, width, height));
+                current = new ArrayList<>();
+                width = 0;
+                height = 0;
+            }
+            width += needed + (current.isEmpty() ? 0 : GAP);
+            height = Math.max(height, window.topRise() + window.outerHeight());
+            current.add(window);
+        }
+        if (!current.isEmpty()) rows.add(new Row(current, width, height));
+        return rows;
     }
 }

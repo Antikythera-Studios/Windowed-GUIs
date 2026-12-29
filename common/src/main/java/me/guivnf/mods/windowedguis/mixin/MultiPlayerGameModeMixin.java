@@ -1,5 +1,6 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.client.window.ShiftTarget;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -90,6 +91,11 @@ public abstract class MultiPlayerGameModeMixin
     {
         if (slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE && type != ClickType.QUICK_CRAFT
             && !WindowManager.canThrowHeldItem())
+        {
+            ci.cancel();
+            return;
+        }
+        if (ShiftTarget.redirect(slotId, type))
         {
             ci.cancel();
             return;

@@ -32,6 +32,7 @@ public class ScreenBlacklistScreen extends Screen
     private static final int THUMB_H      = 72;
     private static final int LIST_TOP     = 36;
     private static final int LIST_BOT_PAD = 40;
+    private static final int SCROLLBAR_W  = 6;
 
     private int scrollY;
     private int maxScrollY;
@@ -143,19 +144,15 @@ public class ScreenBlacklistScreen extends Screen
 
         renderRowsClipped(gg, mouseX, mouseY, listTop, listBot);
 
-        gg.fill(0, listTop - 1, width, listTop, 0xFF202028);
-        gg.fill(0, listBot, width, listBot + 1, 0xFF202028);
-
         if (maxScrollY > 0)
         {
-            int barX = width - 4;
+            int barX = width - SCROLLBAR_W;
             int trackTop = listTop;
-            int trackBot = listBot;
-            int trackH = trackBot - trackTop;
+            int trackH = listBot - trackTop;
             int thumbH = Math.max(20, trackH * (trackH) / (trackH + maxScrollY));
             int thumbY = trackTop + (trackH - thumbH) * scrollY / maxScrollY;
-            gg.fill(barX, trackTop, barX + 3, trackBot, 0xFF202028);
-            gg.fill(barX, thumbY, barX + 3, thumbY + thumbH, 0xFF808088);
+            Sprite.SCROLLBAR.draw(gg, new Area(barX, trackTop, SCROLLBAR_W, trackH), 0);
+            Sprite.SCROLLBAR.draw(gg, new Area(barX, thumbY, SCROLLBAR_W, thumbH), 1);
         }
 
         super.render(gg, mouseX, mouseY, partial);
@@ -186,8 +183,7 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderRow(GuiGraphics gg, Row r, int rowY, int mouseX, int mouseY)
     {
-        int band = (r.entry.blacklisted ? 0x40CC4040 : 0x20FFFFFF);
-        gg.fill(0, rowY, width, rowY + ROW_H, band);
+        Sprite.BLACKLIST_ROW.draw(gg, new Area(0, rowY, width, ROW_H), r.entry.blacklisted ? 1 : 0);
 
         int tx = ROW_PAD_X;
         int ty = rowY + (ROW_H - THUMB_H) / 2;
@@ -209,16 +205,7 @@ public class ScreenBlacklistScreen extends Screen
         int cy = rowY + (ROW_H - checkboxSize()) / 2;
         boolean cbHover = mouseX >= cx && mouseX < cx + checkboxSize()
                        && mouseY >= cy && mouseY < cy + checkboxSize();
-        gg.fill(cx, cy, cx + checkboxSize(), cy + checkboxSize(),
-            cbHover ? 0xFF505060 : 0xFF303038);
-        gg.fill(cx, cy, cx + checkboxSize(), cy + 1, 0xFF707080);
-        gg.fill(cx, cy + checkboxSize() - 1, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
-        gg.fill(cx, cy, cx + 1, cy + checkboxSize(), 0xFF707080);
-        gg.fill(cx + checkboxSize() - 1, cy, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
-        if (r.entry.blacklisted)
-        {
-            gg.fill(cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
-        }
+        Sprite.CHECKBOX.draw(gg, cx, cy, r.entry.blacklisted ? 1 : 0, cbHover ? 1 : 0);
         gg.drawString(font, text("block"), cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
 
         if (r.hasThumb())
@@ -227,8 +214,7 @@ public class ScreenBlacklistScreen extends Screen
             int by = rowY + (ROW_H - recaptureBtnH()) / 2 + 22;
             boolean bHover = mouseX >= bx && mouseX < bx + recaptureBtnW()
                           && mouseY >= by && mouseY < by + recaptureBtnH();
-            gg.fill(bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
-                bHover ? 0xFF505060 : 0xFF303038);
+            Sprite.BUTTON.draw(gg, new Area(bx, by, recaptureBtnW(), recaptureBtnH()), bHover ? 2 : 1);
             Component label = text("recapture");
             int lw = font.width(label);
             gg.drawString(font, label, bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2, 0xFFFFFFFF, false);
@@ -237,8 +223,7 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderThumb(GuiGraphics gg, Row r, int x, int y)
     {
-        gg.fill(x - 1, y - 1, x + THUMB_W + 1, y + THUMB_H + 1, 0xFF000000);
-        gg.fill(x, y, x + THUMB_W, y + THUMB_H, 0xFF1A1A22);
+        Sprite.TEXT_FIELD.draw(gg, new Area(x - 1, y - 1, THUMB_W + 2, THUMB_H + 2));
 
         ResourceLocation tex = r.getOrLoadThumb();
         if (tex == null)

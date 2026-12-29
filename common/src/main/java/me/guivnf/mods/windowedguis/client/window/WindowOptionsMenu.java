@@ -11,35 +11,27 @@ import java.util.Locale;
 
 final class WindowOptionsMenu
 {
-    private static final int WIDTH = 118;
-    private static final int BASE_HEIGHT = 73;
-    private static final int PAD = 4;
-    private static final int ROW_H = 13;
-    private static final int LABEL_W = 22;
-    private static final int VALUE_W = 22;
-    private static final int NUDGE_LABEL_W = 36;
-    private static final int ARROW_W = 8;
-    private static final int ARROW_H = 11;
-    private static final int PIN_ROW = 1;
-    private static final int CLEAR_ROW = 2;
+    private static final int WIDTH = 136;
+    private static final int PAD = 6;
+    private static final int ROW_H = 14;
+    private static final int LABEL_W = 24;
+    private static final int VALUE_W = 24;
+    private static final int NUDGE_LABEL_W = 38;
+    private static final int ARROW_SIZE = 11;
+    private static final int LOCK_ROW = 1;
+    private static final int TARGET_ROW = 2;
     private static final int CHROME_ROW = 3;
     private static final int COLOR_ROW = 4;
-    private static final int TRASH_ROW = 5;
-    private static final int SWATCH_W = 10;
-    private static final int SWATCH_H = 11;
-    private static final int THUMB_W = 4;
+    private static final int RESET_ROW = 5;
+    private static final int TRASH_ROW = 6;
+    private static final int ICON_SIZE = 10;
     private static final int NOTHING = -1;
-    private static final int TEXT_COLOR = 0xFFCCCCCC;
-    private static final int VALUE_COLOR = 0xFFAAAAAA;
-    private static final int BUTTON_COLOR = 0xFF383848;
-    private static final int HOVERED_COLOR = 0xFF606070;
-    private static final int NO_TINT = 0xFFFFFFFF;
+    private static final int UNLIT = 0xFF8C8C8C;
     private static final int[] TAB_COLORS = {
-        NO_TINT, 0xFFFF6868, 0xFFFFA040, 0xFFFFE040, 0xFF80E060, 0xFF40C0E0, 0xFF6580FF, 0xFFC066E0
+        Sprite.NO_TINT, 0xFFFF6868, 0xFFFFA040, 0xFFFFE040, 0xFF80E060, 0xFF40C0E0, 0xFF6580FF, 0xFFC066E0
     };
-    private static final WindowIcons.Arrow[] ARROWS = {
-        WindowIcons.Arrow.LEFT, WindowIcons.Arrow.RIGHT, WindowIcons.Arrow.UP, WindowIcons.Arrow.DOWN
-    };
+    private static final int[] STEP_X = {-1, 1, 0, 0};
+    private static final int[] STEP_Y = {0, 0, -1, 1};
 
     private final Window window;
     private boolean open;
@@ -68,8 +60,8 @@ final class WindowOptionsMenu
         int maxX = mc.getWindow().getGuiScaledWidth() - WIDTH - 1;
         int maxY = mc.getWindow().getGuiScaledHeight() - height() - 1;
         int below = window.y() + Math.round((Window.BTN_MARGIN + Window.BTN) * window.scale()) + 2;
-        offsetX = Math.max(0, Math.min(maxX, window.optionsBtnX())) - window.x();
-        offsetY = Math.max(0, Math.min(maxY, below)) - window.y();
+        offsetX = Math.max(1, Math.min(maxX, window.optionsBtnX())) - window.x();
+        offsetY = Math.max(1, Math.min(maxY, below)) - window.y();
         open = true;
     }
 
@@ -94,7 +86,7 @@ final class WindowOptionsMenu
 
     boolean contains(double mx, double my)
     {
-        return open && isOver(mx, my, left(), top(), WIDTH, height());
+        return open && new Area(left(), top(), WIDTH, height()).contains(mx, my);
     }
 
     boolean mouseClicked(double mx, double my)
@@ -115,14 +107,15 @@ final class WindowOptionsMenu
             slideTo(mx);
             window.saveState();
         }
-        else if (isOverPin(mx, my)) window.togglePinned();
-        else if (isOverClear(mx, my))
+        else if (rowArea(LOCK_ROW).contains(mx, my)) window.togglePinned();
+        else if (rowArea(TARGET_ROW).contains(mx, my) && ShiftTarget.canBe(window)) ShiftTarget.toggle(window);
+        else if (rowArea(RESET_ROW).contains(mx, my))
         {
             window.resetToDefault();
             close();
         }
-        else if (chromeArrow != NOTHING) window.nudgeChrome(stepX(chromeArrow), stepY(chromeArrow));
-        else if (trashArrow != NOTHING) TrashSlotCompat.nudgeSlot(stepX(trashArrow), stepY(trashArrow));
+        else if (chromeArrow != NOTHING) window.nudgeChrome(STEP_X[chromeArrow], STEP_Y[chromeArrow]);
+        else if (trashArrow != NOTHING) TrashSlotCompat.nudgeSlot(STEP_X[trashArrow], STEP_Y[trashArrow]);
         else if (color != NOTHING)
         {
             Tab tab = window.activeTab();
@@ -138,18 +131,18 @@ final class WindowOptionsMenu
         Font font = Minecraft.getInstance().font;
         gg.pose().pushPose();
         gg.pose().translate(0.0, 0.0, 400.0);
-        gg.fill(left(), top(), left() + WIDTH, top() + height(), 0xE8202028);
-        gg.fill(left(), top(), left() + WIDTH, top() + 1, 0xFF707080);
+        Sprite.PANEL.draw(gg, new Area(left(), top(), WIDTH, height()));
 
         renderSlider(gg, font, mouseX, mouseY);
-        renderPin(gg, font, mouseX, mouseY);
-        renderClear(gg, font, mouseX, mouseY);
-
-        int divider = rowY(CHROME_ROW) - 2;
-        gg.fill(left() + PAD, divider, left() + WIDTH - PAD, divider + 1, 0xFF45454F);
+        Area lock = rowArea(LOCK_ROW);
+        if (lock.contains(mouseX, mouseY)) Sprite.ROW.draw(gg, lock);
+        WindowButton.PIN.draw(gg, lock.x() + 2, lock.y() + 2, Window.BTN, window.isPinned());
+        renderToggle(gg, font, lock, window.isPinned() ? "locked" : "lock", true);
+        renderTarget(gg, font, mouseX, mouseY);
         renderNudgeRow(gg, font, CHROME_ROW, "chrome",
             window.chromeOffsetX() + "," + window.chromeOffsetY(), mouseX, mouseY);
         renderColors(gg, mouseX, mouseY);
+        renderReset(gg, font, mouseX, mouseY);
         if (hasTrashRow())
         {
             int[] offset = TrashSlotCompat.readSlotOffset();
@@ -161,79 +154,70 @@ final class WindowOptionsMenu
 
     private void renderSlider(GuiGraphics gg, Font font, int mouseX, int mouseY)
     {
-        int textY = top() + PAD + 3;
-        int x = sliderX();
-        int y = sliderY();
-        int middle = x + (sliderW() - 1) / 2;
-        int thumb = x + Math.round(positionOf(window.scale()) * (sliderW() - THUMB_W));
-        boolean active = sliding || isOverSlider(mouseX, mouseY);
+        int textY = rowY(0) + 3;
+        int thumb = sliderX() + Math.round(positionOf(window.scale()) * (sliderW() - Sprite.SLIDER_THUMB.width));
         String value = String.format(Locale.ROOT, "%.1fx", window.scale());
-        drawFitting(gg, font, text("size"), left() + PAD, textY, LABEL_W);
-        gg.fill(x, y, x + sliderW(), y + 2, 0xFF555560);
-        gg.fill(middle, y - 2, middle + 1, y + 4, 0xFF888896);
-        gg.fill(thumb, y - 2, thumb + THUMB_W, y + 5, active ? 0xFFFFFFFF : 0xFFE0E0E8);
-        gg.drawString(font, value, left() + WIDTH - PAD - font.width(value), textY, VALUE_COLOR, false);
+        drawFitting(gg, font, text("size"), left() + PAD + 1, textY, LABEL_W);
+        Sprite.SLIDER_TRACK.draw(gg, new Area(sliderX(), sliderY(), sliderW(), Sprite.SLIDER_TRACK.height));
+        Sprite.SLIDER_THUMB.draw(gg, thumb, rowY(0) + 2, 0, sliding || isOverSlider(mouseX, mouseY) ? 1 : 0);
+        gg.drawString(font, value, left() + WIDTH - PAD - font.width(value), textY, GuiColors.TEXT.argb(), false);
     }
 
-    private void renderPin(GuiGraphics gg, Font font, int mouseX, int mouseY)
+    private void renderTarget(GuiGraphics gg, Font font, int mouseX, int mouseY)
     {
-        int row = rowY(PIN_ROW);
-        int iconX = left() + PAD;
-        int iconY = row + (ROW_H - Window.BTN) / 2;
-        int textX = iconX + Window.BTN + PAD;
-        boolean hovered = isOverPin(mouseX, mouseY);
-        if (hovered) gg.fill(iconX - 1, row, left() + WIDTH - PAD + 1, row + ROW_H, 0x40FFFFFF);
-        WindowIcons.draw(gg, WindowIcons.PIN, iconX, iconY, Window.BTN, Window.BTN, hovered || window.isPinned());
-        drawFitting(gg, font, text(window.isPinned() ? "locked" : "lock"), textX, iconY + 1, left() + WIDTH - PAD - textX);
+        Area row = rowArea(TARGET_ROW);
+        boolean possible = ShiftTarget.canBe(window);
+        if (possible && row.contains(mouseX, mouseY)) Sprite.ROW.draw(gg, row);
+        Sprite.TARGET.draw(gg, row.x() + 1, row.y() + 1, ICON_SIZE + 1, ICON_SIZE + 1, 0, 0,
+            ShiftTarget.is(window) ? Sprite.NO_TINT : UNLIT);
+        renderToggle(gg, font, row, ShiftTarget.is(window) ? "is_target" : "target", possible);
     }
 
-    private void renderClear(GuiGraphics gg, Font font, int mouseX, int mouseY)
+    private void renderToggle(GuiGraphics gg, Font font, Area row, String label, boolean enabled)
     {
-        int y = rowY(CLEAR_ROW) + 1;
-        String label = font.plainSubstrByWidth(text("clear").getString(), WIDTH - 2 * PAD);
-        gg.fill(left() + PAD, y, left() + WIDTH - PAD, y + 10, isOverClear(mouseX, mouseY) ? HOVERED_COLOR : BUTTON_COLOR);
-        gg.drawString(font, label, left() + (WIDTH - font.width(label)) / 2, y + 2, 0xFFFFFFFF, false);
+        int textX = row.x() + ICON_SIZE + 5;
+        String fitted = font.plainSubstrByWidth(text(label).getString(), row.right() - textX);
+        gg.drawString(font, fitted, textX, row.y() + 3, (enabled ? GuiColors.TEXT : GuiColors.TEXT_DIMMED).argb(), false);
+    }
+
+    private void renderReset(GuiGraphics gg, Font font, int mouseX, int mouseY)
+    {
+        Area button = rowArea(RESET_ROW);
+        String label = font.plainSubstrByWidth(text("clear").getString(), button.width() - 4);
+        Sprite.BUTTON.draw(gg, button, button.contains(mouseX, mouseY) ? 2 : 1);
+        gg.drawString(font, label, button.x() + (button.width() - font.width(label)) / 2, button.y() + 3, GuiColors.TEXT_ON_BUTTON.argb(), true);
     }
 
     private void renderColors(GuiGraphics gg, int mouseX, int mouseY)
     {
-        int y = rowY(COLOR_ROW) + (ROW_H - SWATCH_H) / 2;
         int hovered = colorAt(mouseX, mouseY);
         for (int i = 0; i < TAB_COLORS.length; i++)
         {
-            int x = colorX(i);
-            int border = TAB_COLORS[i] == window.activeTab().tintColor ? 0xFFFFE040 : i == hovered ? 0xFFFFFFFF : 0xFF000000;
-            gg.fill(x, y, x + SWATCH_W, y + SWATCH_H, border);
-            gg.fill(x + 1, y + 1, x + SWATCH_W - 1, y + SWATCH_H - 1, TAB_COLORS[i]);
-            if (TAB_COLORS[i] == NO_TINT) renderStrike(gg, x + 1, y + 1, Math.min(SWATCH_W, SWATCH_H) - 2);
-        }
-    }
-
-    private static void renderStrike(GuiGraphics gg, int x, int y, int size)
-    {
-        for (int i = 0; i < size; i++)
-        {
-            gg.fill(x + i, y + size - 1 - i, x + i + 1, y + size - i, 0xFFCC4040);
+            Area swatch = colorArea(i);
+            boolean chosen = TAB_COLORS[i] == window.activeTab().tintColor;
+            Sprite.SWATCH.draw(gg, swatch.x() + 1, swatch.y() + 1, Sprite.SWATCH.width, Sprite.SWATCH.height, 0, 0, TAB_COLORS[i]);
+            if (TAB_COLORS[i] == Sprite.NO_TINT) Sprite.SWATCH_NONE.draw(gg, swatch.x() + 1, swatch.y() + 1, 0, 0);
+            Sprite.SWATCH_FRAME.draw(gg, swatch, chosen ? 2 : i == hovered ? 1 : 0);
         }
     }
 
     private void renderNudgeRow(GuiGraphics gg, Font font, int row, String label, String value, int mouseX, int mouseY)
     {
-        int textY = rowY(row) + (ROW_H - 8) / 2 + 1;
-        int y = rowY(row) + (ROW_H - ARROW_H) / 2;
+        int textY = rowY(row) + 3;
         int hovered = arrowAt(mouseX, mouseY, row);
-        drawFitting(gg, font, text(label), left() + PAD, textY, NUDGE_LABEL_W);
-        for (int i = 0; i < ARROWS.length; i++)
+        drawFitting(gg, font, text(label), left() + PAD + 1, textY, NUDGE_LABEL_W);
+        for (int i = 0; i < STEP_X.length; i++)
         {
-            gg.fill(arrowX(i), y, arrowX(i) + ARROW_W, y + ARROW_H, i == hovered ? HOVERED_COLOR : BUTTON_COLOR);
-            WindowIcons.drawCoordArrow(gg, ARROWS[i], arrowX(i), y, i == hovered);
+            Area arrow = arrowArea(i, row);
+            Sprite.BUTTON.draw(gg, arrow, i == hovered ? 2 : 1);
+            Sprite.ARROWS.draw(gg, arrow.x() + 2, arrow.y() + 2, i, 0);
         }
-        gg.drawString(font, value, arrowX(ARROWS.length) + 2, textY, VALUE_COLOR, false);
+        gg.drawString(font, value, left() + WIDTH - PAD - font.width(value), textY, GuiColors.TEXT.argb(), false);
     }
 
     private static void drawFitting(GuiGraphics gg, Font font, Component text, int x, int y, int width)
     {
-        gg.drawString(font, font.plainSubstrByWidth(text.getString(), width), x, y, TEXT_COLOR, false);
+        gg.drawString(font, font.plainSubstrByWidth(text.getString(), width), x, y, GuiColors.TEXT.argb(), false);
     }
 
     private static Component text(String name)
@@ -248,70 +232,35 @@ final class WindowOptionsMenu
 
     private int left() { return window.x() + offsetX; }
     private int top() { return window.y() + offsetY; }
-    private int height() { return BASE_HEIGHT + (hasTrashRow() ? ROW_H : 0); }
+    private int height() { return 2 * PAD + (hasTrashRow() ? TRASH_ROW + 1 : TRASH_ROW) * ROW_H; }
     private int rowY(int row) { return top() + PAD + row * ROW_H; }
+    private Area rowArea(int row) { return new Area(left() + PAD, rowY(row), WIDTH - 2 * PAD, ROW_H - 1); }
     private int sliderX() { return left() + PAD + LABEL_W; }
-    private int sliderY() { return top() + PAD + 5; }
+    private int sliderY() { return rowY(0) + 5; }
     private int sliderW() { return WIDTH - 2 * PAD - LABEL_W - VALUE_W; }
-    private int arrowX(int arrow) { return left() + PAD + NUDGE_LABEL_W + arrow * ARROW_W; }
-    private int colorX(int color) { return left() + (WIDTH - TAB_COLORS.length * SWATCH_W) / 2 + color * SWATCH_W; }
+    private Area arrowArea(int arrow, int row) { return new Area(left() + PAD + NUDGE_LABEL_W + arrow * ARROW_SIZE, rowY(row) + 1, ARROW_SIZE, ARROW_SIZE); }
+
+    private Area colorArea(int color)
+    {
+        int stride = (WIDTH - 2 * PAD - Sprite.SWATCH_FRAME.width) / (TAB_COLORS.length - 1);
+        return new Area(left() + PAD + color * stride, rowY(COLOR_ROW) + 1, Sprite.SWATCH_FRAME.width, Sprite.SWATCH_FRAME.height);
+    }
 
     private boolean isOverSlider(double mx, double my)
     {
-        return isOver(mx, my, sliderX() - 2, sliderY() - 4, sliderW() + 4, 10);
-    }
-
-    private boolean isOverPin(double mx, double my)
-    {
-        return isOver(mx, my, left() + PAD, rowY(PIN_ROW) + (ROW_H - Window.BTN) / 2, WIDTH - 2 * PAD, Window.BTN);
-    }
-
-    private boolean isOverClear(double mx, double my)
-    {
-        return isOver(mx, my, left() + PAD, rowY(CLEAR_ROW) + 1, WIDTH - 2 * PAD, 10);
+        return new Area(sliderX() - 2, rowY(0), sliderW() + 4, ROW_H - 1).contains(mx, my);
     }
 
     private int colorAt(double mx, double my)
     {
-        for (int i = 0; i < TAB_COLORS.length; i++)
-        {
-            if (isOver(mx, my, colorX(i), rowY(COLOR_ROW) + (ROW_H - SWATCH_H) / 2, SWATCH_W, SWATCH_H)) return i;
-        }
+        for (int i = 0; i < TAB_COLORS.length; i++) if (colorArea(i).contains(mx, my)) return i;
         return NOTHING;
     }
 
     private int arrowAt(double mx, double my, int row)
     {
-        for (int i = 0; i < ARROWS.length; i++)
-        {
-            if (isOver(mx, my, arrowX(i), rowY(row) + (ROW_H - ARROW_H) / 2, ARROW_W, ARROW_H)) return i;
-        }
+        for (int i = 0; i < STEP_X.length; i++) if (arrowArea(i, row).contains(mx, my)) return i;
         return NOTHING;
-    }
-
-    private static boolean isOver(double mx, double my, int x, int y, int width, int height)
-    {
-        return mx >= x && mx < x + width && my >= y && my < y + height;
-    }
-
-    private static int stepX(int arrow)
-    {
-        return switch (ARROWS[arrow])
-        {
-            case LEFT -> -1;
-            case RIGHT -> 1;
-            default -> 0;
-        };
-    }
-
-    private static int stepY(int arrow)
-    {
-        return switch (ARROWS[arrow])
-        {
-            case UP -> -1;
-            case DOWN -> 1;
-            default -> 0;
-        };
     }
 
     private static float scaleAt(double position)

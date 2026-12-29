@@ -16,8 +16,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Inventory Profiles Next buttons in every window, each acting on its own container
   - A tray at the right end of the taskbar for buttons that other mods attach to every container, such as the Mindful Darkness theme switch and the Inventory Profiles Next settings
   - Every text of the mod can be translated
+  - The taskbar can sit on any side of the screen, and can hide itself until the mouse gets near
+  - A search box that highlights matching items in every open window and dims the rest
+  - A window can be marked as the target of shift-clicks from all other windows
+  - Windows can be named with a double click, and get any item as their icon
+  - Taskbar icons show furnace and brewing progress, finished results and full containers
+  - Windows snap to each other and to the screen edges while dragging; Alt or an option turns it off
+  - Keys to search, tidy up windows and peek behind them
+  - A button in the settings that copies debug information for bug reports
+  - A small API for other mods
 
 ### Changed
+  - The taskbar, the window menu and every other part of the interface have a new look that follows the vanilla one
+  - Everything the mod draws is a texture that resource packs can replace, and text colors are in `colors.json`
   - New windows open next to the ones already on screen instead of on top of them
   - A window near the left edge moves aside while its recipe book is open, and returns when the book closes
   - All open containers now share one server-side session with a single cursor and a single sync state, replacing the previous per-window tracking
@@ -53,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - JEI drawing a second item list next to a window
   - The empty Inventory Profiles Next profile bar covering the hotbar when there are no profiles
   - A container opened from the world right after clicking inside a window replacing that window
+  - The Dark Mode Everywhere button covering the JEI buttons in the corner of the screen
   - Tooltips running off the screen in windows that are moved or scaled
   - Taskbar previews showing the player inventory while it is hidden in containers
   - The options button of a window reopening its menu instead of closing it

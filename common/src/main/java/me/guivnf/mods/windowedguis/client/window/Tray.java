@@ -4,6 +4,7 @@ import me.guivnf.mods.windowedguis.compat.McCompat;
 import me.guivnf.mods.windowedguis.compat.mindfuldarkness.MindfulDarknessCompat;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,7 +13,6 @@ import java.util.List;
 final class Tray
 {
     private static final int GAP = 3;
-    private static final int MARGIN = 1;
     private static final int PROFILE_BUTTON_SIZE = 10;
 
     private record Item(AbstractWidget widget, float x, float y, float scale)
@@ -29,7 +29,8 @@ final class Tray
 
     private final DesktopScreen desktop;
     private List<Item> items = List.of();
-    private int left;
+    private Area profileButton = new Area(0, 0, 0, 0);
+    private int start;
 
     Tray(DesktopScreen desktop)
     {
@@ -38,37 +39,61 @@ final class Tray
 
     void layout(boolean hasProfileButton)
     {
-        List<AbstractWidget> widgets = new ArrayList<>(OverlayWidgets.attached(desktop));
+        List<AbstractWidget> widgets = new ArrayList<>(OverlayWidgets.docked(desktop));
         widgets.removeIf(widget -> !widget.active || !widget.visible || MindfulDarknessCompat.isCloseButton(desktop, widget));
         widgets.sort(Comparator.comparingInt((AbstractWidget widget) -> McCompat.widgetX(widget)).reversed());
 
         items = new ArrayList<>();
-        float x = desktop.width - GAP;
+        int entry = Taskbar.entrySize();
+        float fit = Math.min(1f, Taskbar.trayRoom() / Math.max(1f, lengthOf(widgets)));
+        int along = Taskbar.length() - GAP;
         for (AbstractWidget widget : widgets)
         {
-            float scale = Math.min((Taskbar.HEIGHT - 2f * MARGIN) / widget.getHeight(), Taskbar.textScale());
-            x -= widget.getWidth() * scale;
-            items.add(new Item(widget, x, (Taskbar.HEIGHT - widget.getHeight() * scale) / 2, scale));
-            x -= GAP;
+            float scale = scaleOf(widget) * fit;
+            float width = widget.getWidth() * scale;
+            float height = widget.getHeight() * scale;
+            int length = Mth.ceil(Taskbar.isVertical() ? height : width);
+            along -= length;
+            Area cell = Taskbar.place(along, Taskbar.MARGIN, length, entry);
+            items.add(new Item(widget, cell.x() + (cell.width() - width) / 2, cell.y() + (cell.height() - height) / 2, scale));
+            along -= GAP;
         }
-        if (hasProfileButton) x -= PROFILE_BUTTON_SIZE + GAP;
-        left = (int) x;
-        Taskbar.setTrayWidth(desktop.width - left);
+        if (hasProfileButton) along -= PROFILE_BUTTON_SIZE;
+        profileButton = Taskbar.place(along, Taskbar.MARGIN + (entry - PROFILE_BUTTON_SIZE) / 2, PROFILE_BUTTON_SIZE, PROFILE_BUTTON_SIZE);
+        if (hasProfileButton) along -= GAP;
+        start = along;
+        Taskbar.setTrayLength(Taskbar.length() - start);
+    }
+
+    private static float scaleOf(AbstractWidget widget)
+    {
+        float scale = Math.min(Taskbar.entrySize() / (float) widget.getHeight(), Taskbar.textScale());
+        return Taskbar.isVertical() ? Math.min(scale, Taskbar.entrySize() / (float) widget.getWidth()) : scale;
+    }
+
+    private static float lengthOf(List<AbstractWidget> widgets)
+    {
+        float length = 0f;
+        for (AbstractWidget widget : widgets)
+        {
+            length += (Taskbar.isVertical() ? widget.getHeight() : widget.getWidth()) * scaleOf(widget) + GAP;
+        }
+        return length;
     }
 
     int profileButtonX()
     {
-        return left + GAP;
+        return profileButton.x();
     }
 
     int profileButtonY()
     {
-        return Taskbar.visibleHeight() == 0 ? -PROFILE_BUTTON_SIZE * 2 : (Taskbar.HEIGHT - PROFILE_BUTTON_SIZE) / 2;
+        return profileButton.y();
     }
 
     void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
-        if (Taskbar.visibleHeight() == 0) return;
+        if (!Taskbar.isShown()) return;
         for (Item item : items)
         {
             gg.pose().pushPose();
@@ -82,7 +107,7 @@ final class Tray
 
     boolean contains(double mx, double my)
     {
-        return Taskbar.visibleHeight() > 0 && mx >= left && my < Taskbar.HEIGHT;
+        return Taskbar.isShown() && Taskbar.place(start, 0, Taskbar.length() - start, Taskbar.size()).contains(mx, my);
     }
 
     boolean mouseClicked(double mx, double my, int button)

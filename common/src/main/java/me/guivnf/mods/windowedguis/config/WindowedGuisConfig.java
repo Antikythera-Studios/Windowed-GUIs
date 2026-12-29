@@ -29,6 +29,13 @@ public final class WindowedGuisConfig
 
     public static final boolean DEF_HIDE_INV_IN_CONTAINERS = false;
 
+    public static final TaskbarSide DEF_TASKBAR_SIDE = TaskbarSide.TOP;
+    public static final int MIN_TASKBAR_SIZE = 16;
+    public static final int MAX_TASKBAR_SIZE = 48;
+    public static final int DEF_TASKBAR_SIZE = 24;
+    public static final boolean DEF_AUTO_HIDE_TASKBAR = false;
+    public static final boolean DEF_SNAP_WINDOWS = true;
+
     public static int    maxVisibleTabs    = DEF_MAX_VISIBLE_TABS;
     public static boolean hideTaskbar      = DEF_HIDE_TASKBAR;
     public static boolean showOptionsBtn   = DEF_SHOW_OPTIONS_BTN;
@@ -37,6 +44,10 @@ public final class WindowedGuisConfig
     public static boolean chromeOnTabRow   = DEF_CHROME_ON_TAB_ROW;
     public static boolean transparentChromeBg = DEF_TRANSPARENT_CHROME_BG;
     public static boolean hideInventoryInContainers = DEF_HIDE_INV_IN_CONTAINERS;
+    public static TaskbarSide taskbarSide = DEF_TASKBAR_SIDE;
+    public static int taskbarSize = DEF_TASKBAR_SIZE;
+    public static boolean autoHideTaskbar = DEF_AUTO_HIDE_TASKBAR;
+    public static boolean snapWindows = DEF_SNAP_WINDOWS;
 
     private WindowedGuisConfig() {}
 
@@ -65,6 +76,10 @@ public final class WindowedGuisConfig
             chromeOnTabRow    = getBool(o, "chromeOnTabRow",    DEF_CHROME_ON_TAB_ROW);
             transparentChromeBg = getBool(o, "transparentChromeBg", DEF_TRANSPARENT_CHROME_BG);
             hideInventoryInContainers = getBool(o, "hideInventoryInContainers", DEF_HIDE_INV_IN_CONTAINERS);
+            taskbarSide = o.has("taskbarSide") ? TaskbarSide.byName(o.get("taskbarSide").getAsString(), DEF_TASKBAR_SIDE) : DEF_TASKBAR_SIDE;
+            taskbarSize = clampInt(getInt(o, "taskbarSize", DEF_TASKBAR_SIZE), MIN_TASKBAR_SIZE, MAX_TASKBAR_SIZE);
+            autoHideTaskbar = getBool(o, "autoHideTaskbar", DEF_AUTO_HIDE_TASKBAR);
+            snapWindows = getBool(o, "snapWindows", DEF_SNAP_WINDOWS);
             WindowedGuisMod.debug("[WG] config loaded from {}", f);
         }
         catch (Throwable t)
@@ -85,6 +100,10 @@ public final class WindowedGuisConfig
         o.addProperty("chromeOnTabRow", chromeOnTabRow);
         o.addProperty("transparentChromeBg", transparentChromeBg);
         o.addProperty("hideInventoryInContainers", hideInventoryInContainers);
+        o.addProperty("taskbarSide", taskbarSide.name());
+        o.addProperty("taskbarSize", taskbarSize);
+        o.addProperty("autoHideTaskbar", autoHideTaskbar);
+        o.addProperty("snapWindows", snapWindows);
         try
         {
             Files.createDirectories(f.getParent());
@@ -106,6 +125,10 @@ public final class WindowedGuisConfig
         chromeOnTabRow    = DEF_CHROME_ON_TAB_ROW;
         transparentChromeBg = DEF_TRANSPARENT_CHROME_BG;
         hideInventoryInContainers = DEF_HIDE_INV_IN_CONTAINERS;
+        taskbarSide = DEF_TASKBAR_SIDE;
+        taskbarSize = DEF_TASKBAR_SIZE;
+        autoHideTaskbar = DEF_AUTO_HIDE_TASKBAR;
+        snapWindows = DEF_SNAP_WINDOWS;
         save();
     }
 

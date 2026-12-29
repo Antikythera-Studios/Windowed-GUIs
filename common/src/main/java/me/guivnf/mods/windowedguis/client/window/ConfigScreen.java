@@ -3,6 +3,7 @@ package me.guivnf.mods.windowedguis.client.window;
 import net.minecraft.client.gui.GuiGraphics;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
+import me.guivnf.mods.windowedguis.config.DebugInfo;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -87,6 +88,30 @@ public class ConfigScreen extends Screen
             text("hide_inventory"),
             () -> WindowedGuisConfig.hideInventoryInContainers,
             v -> WindowedGuisConfig.hideInventoryInContainers = v));
+
+        addRow(McCompat.button(x, 0, w, 20, sideText(), b ->
+        {
+            WindowedGuisConfig.taskbarSide = WindowedGuisConfig.taskbarSide.next();
+            b.setMessage(sideText());
+        }));
+
+        addRow(boolButton(x, 0, w, 20,
+            text("auto_hide_taskbar"),
+            () -> WindowedGuisConfig.autoHideTaskbar,
+            v -> WindowedGuisConfig.autoHideTaskbar = v));
+
+        addRow(boolButton(x, 0, w, 20,
+            text("snap_windows"),
+            () -> WindowedGuisConfig.snapWindows,
+            v -> WindowedGuisConfig.snapWindows = v));
+
+        addRow(McCompat.button(x, 0, w, 20,
+            text("copy_debug_info"),
+            b ->
+            {
+                minecraft.keyboardHandler.setClipboard(DebugInfo.collect());
+                b.setMessage(text("copied"));
+            }));
 
         addRow(McCompat.button(x, 0, w, 20,
             text("blacklist"),
@@ -223,14 +248,13 @@ public class ConfigScreen extends Screen
         int trackTop = VIEWPORT_TOP;
         int trackBottom = viewportBottom;
         int trackH = Math.max(1, trackBottom - trackTop);
-        gg.fill(sx, trackTop, sx + 6, trackBottom, 0x66000000);
+        Sprite.SCROLLBAR.draw(gg, new Area(sx, trackTop, 6, trackBottom - trackTop), 0);
 
         int total = scrollRows.size();
         int thumbH = Math.max(12, (int) ((long) trackH * visibleRows / total));
         int travel = trackH - thumbH;
         int thumbY = trackTop + (maxScrollRow == 0 ? 0 : (int) ((long) travel * scrollRow / maxScrollRow));
-        gg.fill(sx, thumbY, sx + 6, thumbY + thumbH, 0xFFAAAAAA);
-        gg.fill(sx, thumbY, sx + 6, thumbY + 1, 0xFFFFFFFF);
+        Sprite.SCROLLBAR.draw(gg, new Area(sx, thumbY, 6, thumbH), 1);
     }
 
     private static Button boolButton(int x, int y, int w, int h, Component label,
@@ -246,6 +270,11 @@ public class ConfigScreen extends Screen
     private static Component fmtBool(Component label, boolean v)
     {
         return CommonComponents.optionStatus(label, v);
+    }
+
+    private static Component sideText()
+    {
+        return CommonComponents.optionNameValue(text("taskbar_side"), WindowedGuisConfig.taskbarSide.label());
     }
 
     private static Component text(String name)

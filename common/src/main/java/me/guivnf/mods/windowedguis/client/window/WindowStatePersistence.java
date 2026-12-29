@@ -45,7 +45,7 @@ public final class WindowStatePersistence
         }
     }
 
-    private static String encodeKey(Object key)
+    static String encodeKey(Object key)
     {
         if (key instanceof Class<?> c) return "class:" + c.getName();
         if (key instanceof Item item)

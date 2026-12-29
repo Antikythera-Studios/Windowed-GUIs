@@ -15,6 +15,11 @@ import java.util.WeakHashMap;
 
 final class OverlayWidgets
 {
+    private static final int CORNER_ROW = 28;
+    private static final int CORNER_BUTTON = 20;
+    private static final int CORNER_GAP = 2;
+    private static final int WIDEST_DOCKED = 100;
+
     private static final Map<AbstractWidget, Rect2i> CREATED_BOUNDS = new WeakHashMap<>();
 
     private OverlayWidgets() {}
@@ -39,6 +44,20 @@ final class OverlayWidgets
                 if (screenAnchored) remove(child, onChild);
                 else remove(desktop, onDesktop);
             }
+        }
+    }
+
+    static void removeStacked(Screen screen)
+    {
+        List<AbstractWidget> kept = new ArrayList<>();
+        for (AbstractWidget widget : widgets(screen))
+        {
+            Rect2i bounds = bounds(widget);
+            boolean repeated = !widget.getMessage().getString().isEmpty() && kept.stream().anyMatch(other ->
+                isSameButton(widget, bounds, other, bounds(other))
+                    && (bounds.getX() == McCompat.widgetX(other) || bounds.getY() == McCompat.widgetY(other)));
+            if (repeated) remove(screen, widget);
+            else kept.add(widget);
         }
     }
 
@@ -76,19 +95,37 @@ final class OverlayWidgets
         return found;
     }
 
-    static List<AbstractWidget> attached(DesktopScreen desktop)
+    static List<AbstractWidget> docked(DesktopScreen desktop)
     {
-        return widgets(desktop).stream().filter(widget -> desktop.isAttached(bounds(widget))).toList();
+        return widgets(desktop).stream().filter(widget -> belongsInTray(desktop, bounds(widget))).toList();
     }
 
     private static List<AbstractWidget> floating(DesktopScreen desktop)
     {
-        return widgets(desktop).stream().filter(widget -> !desktop.isAttached(bounds(widget))).toList();
+        return widgets(desktop).stream().filter(widget -> !belongsInTray(desktop, bounds(widget))).toList();
     }
 
-    private static int offset(DesktopScreen desktop, AbstractWidget widget)
+    private static boolean belongsInTray(DesktopScreen desktop, Rect2i widget)
     {
-        return McCompat.widgetY(widget) < desktop.height / 2 ? Taskbar.visibleHeight() : 0;
+        return desktop.isAttached(widget) || isInCornerRow(desktop, widget) && !Taskbar.isVertical() && Taskbar.isShown();
+    }
+
+    private static boolean isInCornerRow(DesktopScreen desktop, Rect2i widget)
+    {
+        return widget.getY() > desktop.height - CORNER_ROW && widget.getHeight() <= CORNER_BUTTON && widget.getWidth() <= WIDEST_DOCKED;
+    }
+
+    private static int offsetX(DesktopScreen desktop, AbstractWidget widget)
+    {
+        Area space = Taskbar.workArea();
+        return McCompat.widgetX(widget) < desktop.width / 2 ? space.x() : 0;
+    }
+
+    private static int offsetY(DesktopScreen desktop, AbstractWidget widget)
+    {
+        Area space = Taskbar.workArea();
+        if (McCompat.widgetY(widget) < desktop.height / 2) return space.y();
+        return isInCornerRow(desktop, bounds(widget)) ? -CORNER_BUTTON - CORNER_GAP : 0;
     }
 
     static void hideDuring(DesktopScreen desktop, Runnable action)
@@ -111,10 +148,11 @@ final class OverlayWidgets
     {
         for (AbstractWidget widget : floating(desktop))
         {
-            int offset = offset(desktop, widget);
+            int offsetX = offsetX(desktop, widget);
+            int offsetY = offsetY(desktop, widget);
             gg.pose().pushPose();
-            gg.pose().translate(0, offset, 0);
-            widget.render(gg, mouseX, mouseY - offset, partial);
+            gg.pose().translate(offsetX, offsetY, 0);
+            widget.render(gg, mouseX - offsetX, mouseY - offsetY, partial);
             gg.pose().popPose();
         }
     }
@@ -123,7 +161,7 @@ final class OverlayWidgets
     {
         for (AbstractWidget widget : floating(desktop))
         {
-            if (widget.mouseClicked(mx, my - offset(desktop, widget), button)) return true;
+            if (widget.mouseClicked(mx - offsetX(desktop, widget), my - offsetY(desktop, widget), button)) return true;
         }
         return false;
     }
@@ -133,7 +171,7 @@ final class OverlayWidgets
         List<Rect2i> areas = new ArrayList<>();
         for (AbstractWidget widget : floating(desktop))
         {
-            areas.add(new Rect2i(McCompat.widgetX(widget), McCompat.widgetY(widget) + offset(desktop, widget),
+            areas.add(new Rect2i(McCompat.widgetX(widget) + offsetX(desktop, widget), McCompat.widgetY(widget) + offsetY(desktop, widget),
                 widget.getWidth(), widget.getHeight()));
         }
         return areas;

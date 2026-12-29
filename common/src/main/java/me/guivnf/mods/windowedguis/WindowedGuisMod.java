@@ -2,6 +2,7 @@ package me.guivnf.mods.windowedguis;
 
 import dev.architectury.event.events.client.ClientTickEvent;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
+import me.guivnf.mods.windowedguis.client.window.WindowNames;
 import me.guivnf.mods.windowedguis.client.window.WindowStatePersistence;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
@@ -33,6 +34,7 @@ public class WindowedGuisMod
         WindowedGuisConfig.load();
         ScreenBlacklist.load();
         WindowStatePersistence.load();
+        WindowNames.load();
         ClientTickEvent.CLIENT_POST.register(WindowManager::tick);
     }
 }

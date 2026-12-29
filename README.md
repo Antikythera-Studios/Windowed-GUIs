@@ -15,9 +15,23 @@ No more closing one GUI just to open another. Pin the windows you use most, mini
 ## ✨ Features
 * Draggable GUIs - Drag any container GUI freely around the screen!
 * Window Management - Minimize, pin, color, scale and close windows individually!
-* Taskbar - You can manage windows through a taskbar too!
+* Taskbar - You can manage windows through a taskbar too, on any side of the screen, always visible or hidden until you need it!
+* Live Icons - The taskbar shows how far a furnace is, when something is done, and when a chest is full!
 * Grouped Windows - Merge windows into tabbed groups & detach tabs back into their own windows!
+* Search - One search box highlights matching items in every open window. `@mod` searches by mod!
+* Shift-Click Target - Mark a window, and shift-clicked items from every other window go there!
+* Names And Icons - Double click an empty part of a window to name it. Click the icon while holding an item to change it!
+* Snapping - Windows line up with each other when they get close. Hold Alt to move freely, or turn it off!
 * Flexibility - Tweak the mod to your liking!
+
+## ⌨️ Keys
+These work while windows are open, and can be changed in the controls menu.
+
+| Key | Action |
+| --- | --- |
+| H | Search open windows |
+| Y | Tidy up windows |
+| Z (hold) | Peek behind windows |
 
 ## 🧩 Compatibility 
 
@@ -26,6 +40,26 @@ Windowed GUIs runs every container through the game's own menu system, so most m
 JEI, REI, EMI, TrashSlot and Inventory Profiles Next get a little extra care, to keep their overlays clear of the taskbar and inside the right window. None of them is required.
 
 It aims to work with as many container-based mods as possible. If you find a GUI that misbehaves, please open an issue.
+
+## 🎨 Resource packs
+Everything the mod draws is a texture in `assets/windowedguis/textures/gui`, and the text colors are in `assets/windowedguis/colors.json`. Textures keep their layout at higher resolutions, as long as the proportions stay the same.
+
+| Texture | Used for | Layout |
+| --- | --- | --- |
+| `panel` | Menus, search box, window list | Stretched, 4 px border |
+| `taskbar` | Taskbar background | Stretched, 4 px border |
+| `taskbar_entry` | Taskbar icons | Rows: normal, hovered, active, minimized |
+| `button` | Buttons | Rows: disabled, normal, hovered |
+| `window_chrome` | Behind the window buttons | Rows: floating, attached |
+| `window_buttons` | Window buttons | Columns: options, lock, close, minimize. Rows: normal, hovered |
+| `tab` | Window tabs, tinted with the window color | Rows: normal, hovered, active |
+| `badges` | Taskbar badges | Columns: tabs, done, full |
+| `progress` | Taskbar progress bar | Rows: background, bar |
+| `arrows` | Arrows | Columns: left, right, up, down. Rows: normal, disabled |
+| `icon/*` | Settings, search, tidy and target icons | 16x16 |
+
+## 🔧 For mod developers
+`me.guivnf.mods.windowedguis.api.WindowedGuisApi` lets a mod report the progress of its machines to the taskbar, keep a screen out of windows by default, keep the player inventory visible in a screen, and check if a screen is inside a window. All of it is client side.
 
 ## Requirements:
 Minecraft 1.20.1

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.api.WindowedGuisApi;
 import me.guivnf.mods.windowedguis.client.compat.BlockPicker;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.compat.IconRenderCompat;
@@ -11,6 +12,7 @@ import me.guivnf.mods.windowedguis.compat.inventoryprofiles.InventoryProfilesCom
 import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
+import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -23,6 +25,7 @@ import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,6 +45,7 @@ public final class Tab
 {
     private static final int CREATIVE_TAB_H = 28;
     private static final int MAX_REFITS = 4;
+    private static final int TITLE_MARGIN = 16;
     private static final int RECIPE_BOOK_SCREEN_W = 379;
 
     public final AbstractContainerScreen<?> child;
@@ -51,6 +55,9 @@ public final class Tab
     public boolean initialized;
 
     public int tintColor;
+    private final Component originalTitle;
+    private ContainerStatus status = ContainerStatus.IDLE;
+    private long statusTick = -1;
     private final boolean showsArmor;
     List<?> profileButtons;
     List<RaisedTabs> raisedTabs = List.of();
@@ -63,8 +70,9 @@ public final class Tab
     public Tab(AbstractContainerScreen<?> child, Object stateKey)
     {
         this.child = child;
-        this.stateKey = stateKey;
-        this.tintColor = WindowManager.getTabColor(stateKey);
+        this.stateKey = stateKey == null ? child.getClass() : stateKey;
+        this.originalTitle = child.getTitle() == null ? Component.empty() : child.getTitle();
+        this.tintColor = WindowManager.getTabColor(this.stateKey);
         this.showsArmor = child.getMenu().slots.stream().anyMatch(Tab::isArmorSlot);
     }
 
@@ -79,12 +87,49 @@ public final class Tab
     {
         if (initialized) return;
         readNaturalSize();
+        showName();
         child.init(mc, screenW(), naturalH);
         afterInit();
         WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
-        if (stateKey == null) stateKey = child.getClass();
         initialized = true;
         refit(mc);
+    }
+
+    Component originalTitle()
+    {
+        return originalTitle;
+    }
+
+    private void showName()
+    {
+        WindowNames.Entry named = WindowNames.get(stateKey);
+        String name = Minecraft.getInstance().font.plainSubstrByWidth(named.name(), naturalW - TITLE_MARGIN);
+        ((ScreenAccessor) child).windowedguis$setTitle(named.hasName() ? Component.literal(name) : originalTitle);
+    }
+
+    void applyName()
+    {
+        showName();
+        child.resize(Minecraft.getInstance(), screenW(), naturalH);
+        afterInit();
+        WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
+    }
+
+    Component label()
+    {
+        WindowNames.Entry named = WindowNames.get(stateKey);
+        if (named.hasName()) return Component.literal(named.name());
+        if (isPlayerInventory()) return Component.translatable("container.inventory");
+        String title = originalTitle.getString().isEmpty() ? child.getClass().getSimpleName() : originalTitle.getString();
+        return Component.literal(stateKey instanceof BlockPos pos ? title + " @ " + pos.toShortString() : title);
+    }
+
+    ContainerStatus status()
+    {
+        long now = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
+        if (now != statusTick) status = ContainerStatus.of(child.getMenu());
+        statusTick = now;
+        return status;
     }
 
     private void afterInit()
@@ -125,7 +170,8 @@ public final class Tab
 
     InventoryCrop crop()
     {
-        boolean wanted = WindowedGuisConfig.hideInventoryInContainers && initialized && !isPlayerInventory() && child.width == naturalW;
+        boolean wanted = WindowedGuisConfig.hideInventoryInContainers && initialized && !isPlayerInventory() && child.width == naturalW
+            && !WindowedGuisApi.keepsInventoryVisible(child.getClass());
         if (!wanted) return null;
         int layout = layoutHash();
         if (layout != cropLayout)
@@ -229,6 +275,7 @@ public final class Tab
 
     void removeChild()
     {
+        ShiftTarget.forget(this);
         WindowManager.beginSuppressClose();
         try
         {
@@ -328,6 +375,12 @@ public final class Tab
 
     public void renderIcon(GuiGraphics gg, int x, int y, int size)
     {
+        Item chosen = WindowNames.get(stateKey).icon();
+        if (chosen != null)
+        {
+            renderItemIcon(gg, new ItemStack(chosen), x, y, size);
+            return;
+        }
         if (isPlayerInventory() && renderPlayerFace(gg, x, y, size, child instanceof CreativeModeInventoryScreen)) return;
 
         LivingEntity le = resolveLivingEntity();
@@ -340,9 +393,12 @@ public final class Tab
             if (IconRenderCompat
                     .renderEntity(gg, anchorX, anchorY, modelScale, le)) return;
         }
-        ItemStack icon = taskbarIcon();
+        renderItemIcon(gg, taskbarIcon(), x, y, size);
+    }
+
+    private static void renderItemIcon(GuiGraphics gg, ItemStack icon, int x, int y, int size)
+    {
         if (icon.isEmpty()) return;
-        Minecraft mc = Minecraft.getInstance();
         if (size == 16)
         {
             IconRenderCompat.renderItem(gg, icon, x, y);
