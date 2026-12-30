@@ -6,6 +6,7 @@ import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -296,6 +297,16 @@ public final class MenuSession
         for (AbstractContainerMenu menu : List.copyOf(open.values()))
         {
             if (isOpen(menu)) close(menu, false);
+        }
+    }
+
+    public static void returnAllItems(MinecraftServer server)
+    {
+        if (server.getPlayerList() == null) return;
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers()))
+        {
+            MenuSession.of(player).closeAll();
+            player.inventoryMenu.removed(player);
         }
     }
 

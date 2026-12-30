@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
   - Items disappearing, duplicating or turning into ghost items when moved between windows
+  - Items on the cursor and in crafting grids being lost when the server stops while players are online
   - Windows opening for the wrong block, or twice for the same one, when opening containers quickly on a laggy server
   - TrashSlot deleting or restoring items when clicking in a window that does not show the trash slot, or while the slot is turned off
   - Crafting results going out of sync with several crafting windows open

@@ -1,12 +1,14 @@
 package me.guivnf.mods.windowedguis;
 
 import dev.architectury.event.events.client.ClientTickEvent;
+import dev.architectury.event.events.common.LifecycleEvent;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import me.guivnf.mods.windowedguis.client.window.WindowNames;
 import me.guivnf.mods.windowedguis.client.window.WindowStatePersistence;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
+import me.guivnf.mods.windowedguis.server.MenuSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +28,7 @@ public class WindowedGuisMod
     public static void init()
     {
         WindowedGuisNet.register();
+        LifecycleEvent.SERVER_STOPPING.register(MenuSession::returnAllItems);
     }
 
     public static void clientInit()
