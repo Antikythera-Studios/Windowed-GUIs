@@ -77,6 +77,11 @@ public final class TrashSlotCompat
 
     public static boolean isPresent() { return PRESENT; }
 
+    public static void forgetInventory()
+    {
+        inventoryComponent = null;
+    }
+
     private static boolean showsTrashSlot(AbstractContainerScreen<?> child)
     {
         try

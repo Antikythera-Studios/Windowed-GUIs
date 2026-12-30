@@ -42,6 +42,11 @@ public final class ShiftTarget
         if (target == tab) target = null;
     }
 
+    static void forget()
+    {
+        target = null;
+    }
+
     static boolean whileClicking(BooleanSupplier click)
     {
         boolean outer = clickedByPlayer;

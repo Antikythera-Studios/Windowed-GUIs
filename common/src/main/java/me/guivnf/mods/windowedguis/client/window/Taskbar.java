@@ -240,6 +240,12 @@ public final class Taskbar
         shown = Mth.clamp(shown + (wanted ? step : -step), 0f, 1f);
     }
 
+    static void forgetWindows()
+    {
+        groups = List.of();
+        openType = null;
+    }
+
     static void renderBackground(GuiGraphics gg)
     {
         if (!isShown()) return;

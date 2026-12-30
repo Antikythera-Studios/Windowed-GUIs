@@ -2,6 +2,7 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
+import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import me.guivnf.mods.windowedguis.server.MenuLink;
@@ -525,6 +526,9 @@ public final class WindowManager
         if (desktop != null) desktop.detachWindows();
         desktop = null;
         for (Window window : stale) window.dispose();
+        Taskbar.forgetWindows();
+        ShiftTarget.forget();
+        TrashSlotCompat.forgetInventory();
     }
 
     public static void tick(Minecraft mc)
