@@ -1,11 +1,12 @@
 package me.guivnf.mods.windowedguis.mixin.accessor;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
@@ -18,14 +19,16 @@ public interface AbstractContainerScreenAccessor
     @Accessor("imageHeight")
     int windowedguis$getImageHeight();
 
+    @Mutable
+    @Accessor("imageWidth")
+    void windowedguis$setImageWidth(int v);
+
+    @Mutable
     @Accessor("imageHeight")
     void windowedguis$setImageHeight(int v);
 
     @Accessor("inventoryLabelY")
     int windowedguis$getInventoryLabelY();
-
-    @Invoker("renderBg")
-    void windowedguis$renderBg(GuiGraphics gg, float partial, int mx, int my);
 
     @Accessor("leftPos")
     int windowedguis$getLeftPos();
@@ -39,10 +42,10 @@ public interface AbstractContainerScreenAccessor
     @Accessor("topPos")
     void windowedguis$setTopPos(int v);
 
-    @Invoker("renderSlot")
-    void windowedguis$renderSlot(GuiGraphics gg, Slot slot);
+    @Invoker("extractSlot")
+    void windowedguis$renderSlot(GuiGraphicsExtractor gg, Slot slot, int mouseX, int mouseY);
 
-    @Invoker("findSlot")
+    @Invoker("getHoveredSlot")
     @Nullable
     Slot windowedguis$findSlot(double mouseX, double mouseY);
 
@@ -51,11 +54,11 @@ public interface AbstractContainerScreenAccessor
     Slot windowedguis$getHoveredSlot();
 
     @Invoker("hasClickedOutside")
-    boolean windowedguis$hasClickedOutside(double mx, double my, int left, int top, int button);
+    boolean windowedguis$hasClickedOutside(double mx, double my, int left, int top);
 
     @Invoker("slotClicked")
-    void windowedguis$slotClicked(Slot slot, int slotId, int button, ClickType type);
+    void windowedguis$slotClicked(Slot slot, int slotId, int button, ContainerInput type);
 
-    @Invoker("renderTooltip")
-    void windowedguis$invokeRenderTooltip(GuiGraphics gg, int mx, int my);
+    @Invoker("extractTooltip")
+    void windowedguis$invokeRenderTooltip(GuiGraphicsExtractor gg, int mx, int my);
 }

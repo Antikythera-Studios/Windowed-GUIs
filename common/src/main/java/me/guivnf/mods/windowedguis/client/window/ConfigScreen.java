@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 
 import me.guivnf.mods.windowedguis.config.DebugInfo;
@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -184,33 +185,36 @@ public class ConfigScreen extends Screen
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button)
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick)
     {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
         if (maxScrollRow > 0 && button == 0 && overScrollbar(mx, my))
         {
             draggingScrollbar = true;
             scrollToMouse(my);
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy)
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy)
     {
-        if (draggingScrollbar && button == 0)
+        if (draggingScrollbar && event.button() == 0)
         {
-            scrollToMouse(my);
+            scrollToMouse(event.y());
             return true;
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return super.mouseDragged(event, dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(double mx, double my, int button)
+    public boolean mouseReleased(MouseButtonEvent event)
     {
-        if (button == 0) draggingScrollbar = false;
-        return super.mouseReleased(mx, my, button);
+        if (event.button() == 0) draggingScrollbar = false;
+        return super.mouseReleased(event);
     }
 
     private int scrollbarX()
@@ -232,15 +236,15 @@ public class ConfigScreen extends Screen
     }
 
     @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    public void extractRenderState(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partial)
     {
         layoutRows();
-        super.render(gg, mouseX, mouseY, partial);
-        gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
+        super.extractRenderState(gg, mouseX, mouseY, partial);
+        gg.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
         renderScrollbar(gg);
     }
 
-    private void renderScrollbar(GuiGraphics gg)
+    private void renderScrollbar(GuiGraphicsExtractor gg)
     {
         if (maxScrollRow <= 0) return;
         int sx = scrollbarX();

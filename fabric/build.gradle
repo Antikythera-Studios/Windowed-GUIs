@@ -7,12 +7,6 @@ architectury {
     fabric()
 }
 
-loom {
-    mixin {
-        defaultRefmapName = "${project.mod_id}.refmap.json"
-    }
-}
-
 configurations {
     common {
         canBeResolved = true
@@ -28,33 +22,42 @@ configurations {
 }
 
 dependencies {
-    modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
-    modApi "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    implementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+    api "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-    modApi "dev.architectury:architectury-fabric:${project.architectury_version}"
+    api "dev.architectury:architectury-fabric:${project.architectury_version}"
 
     compileOnly "mezz.jei:jei-${project.mc_version}-common-api:${project.jei_version}"
 
-    common(project(path: ":common", configuration: "namedElements")) { transitive false }
+    common(project(path: ":common")) { transitive false }
     shadowBundle project(path: ":common", configuration: "transformProductionFabric")
 }
 
 shadowJar {
+    dependsOn jar
+    mainSpec.sourcePaths.clear()
+    from zipTree(jar.archiveFile)
+
     exclude "META-INF/neoforge.mods.toml"
     exclude "architectury.common.json"
 
     configurations = [project.configurations.shadowBundle]
-    archiveClassifier = "dev-shadow"
-}
-
-remapJar {
-    inputFile.set shadowJar.archiveFile
-    dependsOn shadowJar
     archiveClassifier = "fabric"
 }
 
 jar {
-    archiveClassifier = "dev"
+    archiveClassifier = "raw"
+}
+
+configurations {
+    apiElements {
+        outgoing.artifacts.clear()
+        outgoing.artifact(shadowJar)
+    }
+    runtimeElements {
+        outgoing.artifacts.clear()
+        outgoing.artifact(shadowJar)
+    }
 }
 
 sourcesJar {

@@ -2,7 +2,7 @@ package me.guivnf.mods.windowedguis.compat.inventoryprofiles;
 
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
@@ -68,7 +68,7 @@ public final class InventoryProfilesCompat
             inputHandler = input.getField("INSTANCE").get(null);
             setInputButtons = method(input, "insertWidget");
             clickButtons = method(input, "mouseClicked");
-            inputContext = Class.forName("org.anti_ad.mc.common.gui.NativeInputContext").getConstructor().newInstance();
+            inputContext = Class.forName("org.anti_ad.mc.common.gui.NativeInputContext").getMethod("getEMPTY").invoke(null);
 
             Class<?> tooltipManager = Class.forName("org.anti_ad.mc.common.gui.TooltipsManager");
             tooltips = tooltipManager.getField("INSTANCE").get(null);
@@ -112,7 +112,7 @@ public final class InventoryProfilesCompat
         }
     }
 
-    private static Object newRenderContext(GuiGraphics gg) throws ReflectiveOperationException
+    private static Object newRenderContext(GuiGraphicsExtractor gg) throws ReflectiveOperationException
     {
         Object[] args = new Object[renderContext.getParameterCount()];
         args[0] = gg;
@@ -284,7 +284,7 @@ public final class InventoryProfilesCompat
         return (int) method(option.getClass(), "getIntegerValue").invoke(option);
     }
 
-    public static void renderTooltips(GuiGraphics gg)
+    public static void renderTooltips(GuiGraphicsExtractor gg)
     {
         if (!present) return;
         try

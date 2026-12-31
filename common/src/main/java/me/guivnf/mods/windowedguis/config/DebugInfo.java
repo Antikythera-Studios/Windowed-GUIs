@@ -24,8 +24,8 @@ public final class DebugInfo
         List<Mod> mods = Platform.getMods().stream().sorted(Comparator.comparing(Mod::getModId)).toList();
         StringBuilder text = new StringBuilder();
         text.append("Windowed GUIs ").append(Platform.getMod(WindowedGuisMod.MOD_ID).getVersion()).append('\n');
-        text.append("Minecraft ").append(SharedConstants.getCurrentVersion().getName())
-            .append(Platform.isForge() ? ", Forge " + versionOf("forge") : ", Fabric Loader " + versionOf("fabricloader")).append('\n');
+        text.append("Minecraft ").append(SharedConstants.getCurrentVersion().name())
+            .append(Platform.isNeoForge() ? ", NeoForge " + versionOf("neoforge") : ", Fabric Loader " + versionOf("fabricloader")).append('\n');
         text.append("Screen ").append(mc.getWindow().getWidth()).append('x').append(mc.getWindow().getHeight())
             .append(", GUI scale ").append(mc.getWindow().getGuiScale()).append('\n');
         text.append("Resource packs: ").append(String.join(", ", mc.getResourcePackRepository().getSelectedIds())).append("\n\n");

@@ -8,7 +8,7 @@ import com.google.gson.JsonParser;
 import dev.architectury.platform.Platform;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.compat.McCompat;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 import java.io.IOException;
@@ -69,7 +69,7 @@ public final class WindowNames
             for (Map.Entry<String, JsonElement> saved : root.entrySet())
             {
                 JsonObject entry = saved.getValue().getAsJsonObject();
-                ResourceLocation icon = entry.has("icon") ? ResourceLocation.tryParse(entry.get("icon").getAsString()) : null;
+                Identifier icon = entry.has("icon") ? Identifier.tryParse(entry.get("icon").getAsString()) : null;
                 ENTRIES.put(saved.getKey(), new Entry(entry.has("name") ? entry.get("name").getAsString() : "",
                     icon == null ? null : McCompat.itemFromKey(icon)));
             }

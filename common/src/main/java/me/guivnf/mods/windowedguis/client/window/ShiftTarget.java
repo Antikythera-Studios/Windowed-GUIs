@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 
 import java.util.List;
@@ -64,10 +64,10 @@ public final class ShiftTarget
         }
     }
 
-    public static boolean redirect(int slotId, ClickType type)
+    public static boolean redirect(int slotId, ContainerInput type)
     {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (type != ClickType.QUICK_MOVE || target == null || !clickedByPlayer || moving || player == null) return false;
+        if (type != ContainerInput.QUICK_MOVE || target == null || !clickedByPlayer || moving || player == null) return false;
         AbstractContainerMenu from = player.containerMenu;
         AbstractContainerMenu to = target.child.getMenu();
         if (from == to || !from.getCarried().isEmpty() || slotId < 0 || slotId >= from.slots.size()) return false;
@@ -90,7 +90,7 @@ public final class ShiftTarget
     {
         Slot same = Transfers.inventorySlot(to, slot.getContainerSlot());
         if (same == null) return false;
-        Transfers.click(to, same, ClickType.QUICK_MOVE);
+        Transfers.click(to, same, ContainerInput.QUICK_MOVE);
         return true;
     }
 
@@ -100,19 +100,19 @@ public final class ShiftTarget
         if (free < 0) return false;
         Slot stop = Transfers.inventorySlot(from, free);
         boolean returnable = slot.mayPlace(slot.getItem());
-        Transfers.click(from, slot, ClickType.PICKUP);
-        Transfers.click(from, stop, ClickType.PICKUP);
-        Transfers.click(to, Transfers.inventorySlot(to, free), ClickType.QUICK_MOVE);
+        Transfers.click(from, slot, ContainerInput.PICKUP);
+        Transfers.click(from, stop, ContainerInput.PICKUP);
+        Transfers.click(to, Transfers.inventorySlot(to, free), ContainerInput.QUICK_MOVE);
         if (!returnable || !stop.hasItem()) return true;
-        Transfers.click(from, stop, ClickType.PICKUP);
-        Transfers.click(from, slot, ClickType.PICKUP);
-        if (!from.getCarried().isEmpty()) Transfers.click(from, stop, ClickType.PICKUP);
+        Transfers.click(from, stop, ContainerInput.PICKUP);
+        Transfers.click(from, slot, ContainerInput.PICKUP);
+        if (!from.getCarried().isEmpty()) Transfers.click(from, stop, ContainerInput.PICKUP);
         return true;
     }
 
     private static int freeInventorySlot(LocalPlayer player, AbstractContainerMenu from, AbstractContainerMenu to)
     {
-        List<?> items = player.getInventory().items;
+        List<?> items = player.getInventory().getNonEquipmentItems();
         for (int i = items.size() - 1; i >= 0; i--)
         {
             Slot slot = player.getInventory().getItem(i).isEmpty() ? Transfers.inventorySlot(from, i) : null;

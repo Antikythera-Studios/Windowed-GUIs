@@ -1,7 +1,6 @@
 package me.guivnf.mods.windowedguis.config;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.architectury.platform.Platform;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.Minecraft;
@@ -44,13 +43,22 @@ public final class PreviewSnapshot
     {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getMainRenderTarget() == null) return;
-        NativeImage full = null;
+        try
+        {
+            Screenshot.takeScreenshot(mc.getMainRenderTarget(), full -> save(fqcn, full, guiX, guiY, guiW, guiH));
+        }
+        catch (RuntimeException e)
+        {
+            WindowedGuisMod.LOGGER.warn("[WG] preview capture failed for {}", fqcn, e);
+        }
+    }
+
+    private static void save(String fqcn, NativeImage full, int guiX, int guiY, int guiW, int guiH)
+    {
         NativeImage crop = null;
         try
         {
-            RenderSystem.assertOnRenderThreadOrInit();
-            full = Screenshot.takeScreenshot(mc.getMainRenderTarget());
-            double scale = mc.getWindow().getGuiScale();
+            double scale = Minecraft.getInstance().getWindow().getGuiScale();
             int fbX = (int) Math.floor(guiX * scale);
             int fbY = (int) Math.floor(guiY * scale);
             int fbW = (int) Math.floor(guiW * scale);
@@ -67,7 +75,7 @@ public final class PreviewSnapshot
             {
                 for (int xi = 0; xi < fbW; xi++)
                 {
-                    crop.setPixelRGBA(xi, yi, full.getPixelRGBA(fbX + xi, fbY + yi));
+                    crop.setPixel(xi, yi, full.getPixel(fbX + xi, fbY + yi));
                 }
             }
             Path out = pathFor(fqcn);
@@ -86,7 +94,7 @@ public final class PreviewSnapshot
         finally
         {
             if (crop != null) crop.close();
-            if (full != null) full.close();
+            full.close();
         }
     }
 

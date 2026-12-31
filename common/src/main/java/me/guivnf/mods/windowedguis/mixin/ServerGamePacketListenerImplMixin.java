@@ -45,16 +45,16 @@ public abstract class ServerGamePacketListenerImplMixin
             at = @At(value = "INVOKE", target = ON_MAIN_THREAD, shift = At.Shift.AFTER))
     private void windowedguis$beforeClick(ServerboundContainerClickPacket packet, CallbackInfo ci)
     {
-        AbstractContainerMenu menu = windowedguis$resolve(packet.getContainerId());
+        AbstractContainerMenu menu = windowedguis$resolve(packet.containerId());
         if (menu == null) return;
-        if (!menu.stillValid(player) || !menu.isValidSlotIndex(packet.getSlotNum()))
+        if (!menu.stillValid(player) || !menu.isValidSlotIndex(packet.slotNum()))
         {
             menu.sendAllDataToRemote();
             MenuSession.of(player).markClientOutdated();
             return;
         }
         MenuSession session = MenuSession.of(player);
-        session.beforeClick(menu, packet.getSlotNum(), packet.getButtonNum(), packet.getClickType());
+        session.beforeClick(menu, packet.slotNum(), packet.buttonNum(), packet.containerInput());
         session.enter(menu);
         session.acceptPrediction(menu, packet);
     }
@@ -83,7 +83,7 @@ public abstract class ServerGamePacketListenerImplMixin
             at = @At(value = "INVOKE", target = ON_MAIN_THREAD, shift = At.Shift.AFTER))
     private void windowedguis$beforeRecipe(ServerboundPlaceRecipePacket packet, CallbackInfo ci)
     {
-        AbstractContainerMenu menu = windowedguis$resolve(packet.getContainerId());
+        AbstractContainerMenu menu = windowedguis$resolve(packet.containerId());
         if (menu != null) MenuSession.of(player).enter(menu);
     }
 

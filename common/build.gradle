@@ -4,11 +4,10 @@ architectury {
 
 
 dependencies {
-    modImplementation "dev.architectury:architectury:${project.architectury_version}"
+    implementation "dev.architectury:architectury:${project.architectury_version}"
 
     compileOnly "mezz.jei:jei-${project.mc_version}-common-api:${project.jei_version}"
-    modCompileOnly("dev.emi:emi-xplat-intermediary:${project.emi_version}:api") { transitive false }
-    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api:${project.rei_version}") { transitive false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api:${project.rei_version}") { transitive false }
     compileOnly "me.shedaniel.cloth:basic-math:${project.cloth_math_version}"
 }
 

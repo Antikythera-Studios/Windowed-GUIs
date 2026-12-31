@@ -21,11 +21,11 @@
 // ===================================================================================================
 
 // The tracked mod_version property only holds the minor.patch portion; the major component is derived
-// from the Minecraft version (1.20.1 -> 20), matching the scheme in the root build.gradle.
+// from the Minecraft version (26.1.2 -> 26), matching the scheme in the root build.gradle.
 def mcParts = mc_version.split('\\.')
-def mcMinor = mcParts.length > 1 ? mcParts[1] : mc_version
-def modFullVersion = "${mcMinor}.${mod_version}"
-def supportedMcVersions = [mc_version_min, mc_version]
+def mcMajor = mcParts[0] == '1' ? mcParts[1] : mcParts[0]
+def modFullVersion = "${mcMajor}.${mod_version}"
+def supportedMcVersions = [mc_version]
 def mcVersionLabel = mc_version
 
 // --- Changelog extraction -------------------------------------------------------------------------
@@ -135,12 +135,12 @@ publishMods {
             webhookUrl = discordWebhook
             dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
             username = "Update Notification"
-            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.21.1/common/src/main/resources/assets/branding/icon.png"
+            avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/26.1.2/common/src/main/resources/assets/branding/icon.png"
             content = changelog.map { "# ${mod_name} ${modFullVersion} is out!\n\n" + it }
             style {
                 look = "MODERN"
                 link = "EMBED"
-                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.21.1/common/src/main/resources/assets/branding/icon.png"
+                thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/26.1.2/common/src/main/resources/assets/branding/icon.png"
             }
         }
     }

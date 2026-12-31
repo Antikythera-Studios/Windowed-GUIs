@@ -11,7 +11,6 @@
     "main": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabric"],
     "client": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabricClient"],
     "jei_mod_plugin": ["me.guivnf.mods.windowedguis.compat.jei.WindowedGuisJeiPlugin"],
-    "emi": ["me.guivnf.mods.windowedguis.compat.emi.WindowedGuisEmiPlugin"],
     "rei_client": ["me.guivnf.mods.windowedguis.compat.rei.WindowedGuisReiPlugin"]
   },
   "mixins": [
@@ -19,7 +18,7 @@
     "windowedguis.fabric.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.16",
+    "fabricloader": ">=0.19",
     "fabric-api": "*",
     "architectury": ">=${architectury_version_min}",
     "minecraft": "${mc_version_range_fabric}"

@@ -3,6 +3,7 @@ package me.guivnf.mods.windowedguis.client.window;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.function.BooleanSupplier;
 
@@ -12,22 +13,27 @@ final class ChildInput
 
     private ChildInput() {}
 
-    static boolean mouseClicked(AbstractContainerScreen<?> child, double mx, double my, int button)
+    private static MouseButtonEvent at(MouseButtonEvent event, double shift)
     {
-        return offscreen(child, true, () -> ScreenEventBridge.mouseClicked(child, mx + OFFSCREEN, my + OFFSCREEN, button,
-            () -> offscreen(child, false, () -> child.mouseClicked(mx, my, button))));
+        return new MouseButtonEvent(event.x() + shift, event.y() + shift, event.buttonInfo());
     }
 
-    static boolean mouseReleased(AbstractContainerScreen<?> child, double mx, double my, int button)
+    static boolean mouseClicked(AbstractContainerScreen<?> child, MouseButtonEvent event, boolean doubleClick)
     {
-        return offscreen(child, true, () -> ScreenEventBridge.mouseReleased(child, mx + OFFSCREEN, my + OFFSCREEN, button,
-            () -> offscreen(child, false, () -> child.mouseReleased(mx, my, button))));
+        return offscreen(child, true, () -> ScreenEventBridge.mouseClicked(child, at(event, OFFSCREEN), doubleClick,
+            () -> offscreen(child, false, () -> child.mouseClicked(event, doubleClick))));
     }
 
-    static boolean mouseDragged(AbstractContainerScreen<?> child, double mx, double my, int button, double dx, double dy)
+    static boolean mouseReleased(AbstractContainerScreen<?> child, MouseButtonEvent event)
     {
-        return offscreen(child, true, () -> ScreenEventBridge.mouseDragged(child, mx + OFFSCREEN, my + OFFSCREEN, button,
-            dx, dy, () -> offscreen(child, false, () -> child.mouseDragged(mx, my, button, dx, dy))));
+        return offscreen(child, true, () -> ScreenEventBridge.mouseReleased(child, at(event, OFFSCREEN),
+            () -> offscreen(child, false, () -> child.mouseReleased(event))));
+    }
+
+    static boolean mouseDragged(AbstractContainerScreen<?> child, MouseButtonEvent event, double dx, double dy)
+    {
+        return offscreen(child, true, () -> ScreenEventBridge.mouseDragged(child, at(event, OFFSCREEN), dx, dy,
+            () -> offscreen(child, false, () -> child.mouseDragged(event, dx, dy))));
     }
 
     static boolean mouseScrolled(AbstractContainerScreen<?> child, double mx, double my, double dx, double delta)

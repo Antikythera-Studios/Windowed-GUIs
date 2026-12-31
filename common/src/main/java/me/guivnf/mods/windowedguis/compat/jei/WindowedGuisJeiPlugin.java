@@ -6,16 +6,16 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @JeiPlugin
 public final class WindowedGuisJeiPlugin implements IModPlugin
 {
-    private static final ResourceLocation UID =
-        ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "jei_plugin");
+    private static final Identifier UID =
+        Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "jei_plugin");
 
     @Override
-    public ResourceLocation getPluginUid()
+    public Identifier getPluginUid()
     {
         return UID;
     }

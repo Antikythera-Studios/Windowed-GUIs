@@ -5,7 +5,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -20,7 +20,7 @@ enum GuiColors
     TEXT_HINT(0x707070),
     COUNT(0xFFFFFF);
 
-    private static final ResourceLocation FILE = ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "colors.json");
+    private static final Identifier FILE = Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "colors.json");
     private static final int OPAQUE = 0xFF000000;
     private static int loadedVersion = -1;
 

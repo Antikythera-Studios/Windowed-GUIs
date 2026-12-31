@@ -1,5 +1,6 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.client.draw.Frame;
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
@@ -7,7 +8,7 @@ import me.guivnf.mods.windowedguis.net.ServerVersion;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import me.guivnf.mods.windowedguis.server.MenuLink;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -121,23 +122,18 @@ public final class WindowManager
 
     public static boolean isRenderingInWindow() { return renderingInWindow; }
 
-    static void beginRender(double originX, double originY, float scale)
+    static void duringRender(GuiGraphicsExtractor gg, Runnable drawing)
     {
-        beginRender(originX, originY, scale, null);
-    }
-
-    static void beginRender(double originX, double originY, float scale, PixelArea visible)
-    {
+        boolean outer = renderingInWindow;
         renderingInWindow = true;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        WindowScissor.begin(originX, originY, scale, visible);
-    }
-
-    static void endRender()
-    {
-        renderingInWindow = false;
-        WindowScissor.end();
+        try
+        {
+            Frame.during(gg.pose(), drawing);
+        }
+        finally
+        {
+            renderingInWindow = outer;
+        }
     }
 
     private static boolean finalTooltipPass;
@@ -251,7 +247,7 @@ public final class WindowManager
         if (desktop != null) WindowPlacement.tidy(desktop.getWindows());
     }
 
-    public static void renderOverSlot(GuiGraphics gg, Slot slot)
+    public static void renderOverSlot(GuiGraphicsExtractor gg, Slot slot)
     {
         if (desktop == null || !renderingInWindow) return;
         LandingFlash.render(gg, slot);

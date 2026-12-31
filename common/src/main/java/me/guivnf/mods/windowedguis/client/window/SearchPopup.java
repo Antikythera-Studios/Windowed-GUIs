@@ -1,7 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,7 +24,6 @@ final class SearchPopup extends TextPopup
     private static final int MAX_LENGTH = 64;
     private static final int REFRESH_TICKS = 10;
     private static final char MOD_PREFIX = '@';
-    private static final float ABOVE_ITEMS = 250f;
 
     private final Map<ItemStack, Boolean> matches = new WeakHashMap<>();
     private String query = "";
@@ -60,12 +59,12 @@ final class SearchPopup extends TextPopup
     }
 
     @Override
-    void renderExtras(GuiGraphics gg, Area area, int mouseX, int mouseY)
+    void renderExtras(GuiGraphicsExtractor gg, Area area, int mouseX, int mouseY)
     {
         if (query.isEmpty()) return;
         Component result = itemCount == 0 ? Component.translatable("windowedguis.search.nothing")
             : Component.translatable("windowedguis.search.found", itemCount, windowCount);
-        gg.drawString(Minecraft.getInstance().font, result, area.x() + PADDING + 1,
+        gg.text(Minecraft.getInstance().font, result, area.x() + PADDING + 1,
             area.y() + PADDING + FIELD_HEIGHT + 3, GuiColors.TEXT.argb(), false);
     }
 
@@ -83,13 +82,10 @@ final class SearchPopup extends TextPopup
         if (isOpen() && ++age % REFRESH_TICKS == 0) refresh();
     }
 
-    void renderSlot(GuiGraphics gg, Slot slot)
+    void renderSlot(GuiGraphicsExtractor gg, Slot slot)
     {
         if (!isOpen() || query.isEmpty() || !slot.hasItem()) return;
-        gg.pose().pushPose();
-        gg.pose().translate(0f, 0f, ABOVE_ITEMS);
         (matches(slot.getItem()) ? Sprite.SEARCH_MATCH : Sprite.SEARCH_OTHER).draw(gg, slot.x, slot.y, 0, 0);
-        gg.pose().popPose();
     }
 
     private void refresh()

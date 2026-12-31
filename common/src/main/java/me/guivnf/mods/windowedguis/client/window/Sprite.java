@@ -1,9 +1,12 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import me.guivnf.mods.windowedguis.client.draw.SpriteElement;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+
+import java.util.ArrayList;
+import java.util.List;
 
 final class Sprite
 {
@@ -48,14 +51,14 @@ final class Sprite
 
     final int width;
     final int height;
-    private final ResourceLocation texture;
+    private final Identifier texture;
     private final int border;
     private final int columns;
     private final int rows;
 
     private Sprite(String name, int width, int height, int border, int columns, int rows)
     {
-        this.texture = ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/" + name + ".png");
+        this.texture = Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "textures/gui/" + name + ".png");
         this.width = width;
         this.height = height;
         this.border = border;
@@ -63,40 +66,38 @@ final class Sprite
         this.rows = rows;
     }
 
-    void draw(GuiGraphics gg, Area area)
+    void draw(GuiGraphicsExtractor gg, Area area)
     {
         draw(gg, area, 0);
     }
 
-    void draw(GuiGraphics gg, Area area, int row)
+    void draw(GuiGraphicsExtractor gg, Area area, int row)
     {
         draw(gg, area.x(), area.y(), area.width(), area.height(), 0, row, NO_TINT);
     }
 
-    void draw(GuiGraphics gg, int x, int y, int column, int row)
+    void draw(GuiGraphicsExtractor gg, int x, int y, int column, int row)
     {
         draw(gg, x, y, width, height, column, row, NO_TINT);
     }
 
-    void drawFaded(GuiGraphics gg, int x, int y, float opacity)
+    void drawFaded(GuiGraphicsExtractor gg, int x, int y, float opacity)
     {
         draw(gg, x, y, width, height, 0, 0, Math.round(opacity * 255) << 24 | NO_TINT & 0xFFFFFF);
     }
 
-    void draw(GuiGraphics gg, int x, int y, int drawnWidth, int drawnHeight, int column, int row, int tint)
+    void draw(GuiGraphicsExtractor gg, int x, int y, int drawnWidth, int drawnHeight, int column, int row, int tint)
     {
         if (drawnWidth <= 0 || drawnHeight <= 0) return;
-        gg.setColor((tint >> 16 & 0xFF) / 255f, (tint >> 8 & 0xFF) / 255f, (tint & 0xFF) / 255f, (tint >>> 24) / 255f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         int u = column * width;
         int v = row * height;
-        if (border == 0) blit(gg, x, y, drawnWidth, drawnHeight, u, v, width, height);
-        else drawSliced(gg, x, y, drawnWidth, drawnHeight, u, v);
-        gg.setColor(1f, 1f, 1f, 1f);
+        List<SpriteElement.Part> parts = new ArrayList<>();
+        if (border == 0) add(parts, x, y, drawnWidth, drawnHeight, u, v, width, height);
+        else addSliced(parts, x, y, drawnWidth, drawnHeight, u, v);
+        SpriteElement.add(gg, texture, x, y, drawnWidth, drawnHeight, parts, tint);
     }
 
-    private void drawSliced(GuiGraphics gg, int x, int y, int drawnWidth, int drawnHeight, int u, int v)
+    private void addSliced(List<SpriteElement.Part> parts, int x, int y, int drawnWidth, int drawnHeight, int u, int v)
     {
         int edgeX = Math.min(border, drawnWidth / 2);
         int edgeY = Math.min(border, drawnHeight / 2);
@@ -106,18 +107,18 @@ final class Sprite
         int bottom = y + drawnHeight - edgeY;
         int uRight = u + width - edgeX;
         int vBottom = v + height - edgeY;
-        blit(gg, x, y, edgeX, edgeY, u, v, edgeX, edgeY);
-        blit(gg, right, y, edgeX, edgeY, uRight, v, edgeX, edgeY);
-        blit(gg, x, bottom, edgeX, edgeY, u, vBottom, edgeX, edgeY);
-        blit(gg, right, bottom, edgeX, edgeY, uRight, vBottom, edgeX, edgeY);
-        tile(gg, x + edgeX, y, innerWidth, edgeY, u + border, v, width - 2 * border, edgeY);
-        tile(gg, x + edgeX, bottom, innerWidth, edgeY, u + border, vBottom, width - 2 * border, edgeY);
-        tile(gg, x, y + edgeY, edgeX, innerHeight, u, v + border, edgeX, height - 2 * border);
-        tile(gg, right, y + edgeY, edgeX, innerHeight, uRight, v + border, edgeX, height - 2 * border);
-        tile(gg, x + edgeX, y + edgeY, innerWidth, innerHeight, u + border, v + border, width - 2 * border, height - 2 * border);
+        add(parts, x, y, edgeX, edgeY, u, v, edgeX, edgeY);
+        add(parts, right, y, edgeX, edgeY, uRight, v, edgeX, edgeY);
+        add(parts, x, bottom, edgeX, edgeY, u, vBottom, edgeX, edgeY);
+        add(parts, right, bottom, edgeX, edgeY, uRight, vBottom, edgeX, edgeY);
+        tile(parts, x + edgeX, y, innerWidth, edgeY, u + border, v, width - 2 * border, edgeY);
+        tile(parts, x + edgeX, bottom, innerWidth, edgeY, u + border, vBottom, width - 2 * border, edgeY);
+        tile(parts, x, y + edgeY, edgeX, innerHeight, u, v + border, edgeX, height - 2 * border);
+        tile(parts, right, y + edgeY, edgeX, innerHeight, uRight, v + border, edgeX, height - 2 * border);
+        tile(parts, x + edgeX, y + edgeY, innerWidth, innerHeight, u + border, v + border, width - 2 * border, height - 2 * border);
     }
 
-    private void tile(GuiGraphics gg, int x, int y, int drawnWidth, int drawnHeight, int u, int v, int tileWidth, int tileHeight)
+    private void tile(List<SpriteElement.Part> parts, int x, int y, int drawnWidth, int drawnHeight, int u, int v, int tileWidth, int tileHeight)
     {
         for (int dy = 0; dy < drawnHeight; dy += tileHeight)
         {
@@ -125,14 +126,17 @@ final class Sprite
             {
                 int partWidth = Math.min(tileWidth, drawnWidth - dx);
                 int partHeight = Math.min(tileHeight, drawnHeight - dy);
-                blit(gg, x + dx, y + dy, partWidth, partHeight, u, v, partWidth, partHeight);
+                add(parts, x + dx, y + dy, partWidth, partHeight, u, v, partWidth, partHeight);
             }
         }
     }
 
-    private void blit(GuiGraphics gg, int x, int y, int drawnWidth, int drawnHeight, int u, int v, int partWidth, int partHeight)
+    private void add(List<SpriteElement.Part> parts, int x, int y, int drawnWidth, int drawnHeight, int u, int v, int partWidth, int partHeight)
     {
         if (drawnWidth <= 0 || drawnHeight <= 0) return;
-        gg.blit(texture, x, y, drawnWidth, drawnHeight, u, v, partWidth, partHeight, columns * width, rows * height);
+        float textureWidth = columns * width;
+        float textureHeight = rows * height;
+        parts.add(new SpriteElement.Part(x, y, drawnWidth, drawnHeight, u / textureWidth, v / textureHeight,
+            (u + partWidth) / textureWidth, (v + partHeight) / textureHeight));
     }
 }

@@ -24,31 +24,40 @@ configurations {
 dependencies {
     neoForge "net.neoforged:neoforge:${project.neoforge_version}"
 
-    modApi "dev.architectury:architectury-neoforge:${project.architectury_version}"
+    api "dev.architectury:architectury-neoforge:${project.architectury_version}"
 
     compileOnly "mezz.jei:jei-${project.mc_version}-common-api:${project.jei_version}"
-    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${project.rei_version}") { transitive false }
+    compileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${project.rei_version}") { transitive false }
 
-    common(project(path: ":common", configuration: "namedElements")) { transitive false }
+    common(project(path: ":common")) { transitive false }
     shadowBundle project(path: ":common", configuration: "transformProductionNeoForge")
 }
 
 shadowJar {
+    dependsOn jar
+    mainSpec.sourcePaths.clear()
+    from zipTree(jar.archiveFile)
+
     exclude "fabric.mod.json"
     exclude "architectury.common.json"
 
     configurations = [project.configurations.shadowBundle]
-    archiveClassifier = "dev-shadow"
-}
-
-remapJar {
-    inputFile.set shadowJar.archiveFile
-    dependsOn shadowJar
     archiveClassifier = "neoforge"
 }
 
 jar {
-    archiveClassifier = "dev"
+    archiveClassifier = "raw"
+}
+
+configurations {
+    apiElements {
+        outgoing.artifacts.clear()
+        outgoing.artifact(shadowJar)
+    }
+    runtimeElements {
+        outgoing.artifacts.clear()
+        outgoing.artifact(shadowJar)
+    }
 }
 
 sourcesJar {

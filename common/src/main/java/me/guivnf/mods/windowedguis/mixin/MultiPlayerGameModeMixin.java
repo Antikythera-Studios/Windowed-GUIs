@@ -11,7 +11,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -58,14 +58,6 @@ public abstract class MultiPlayerGameModeMixin
 
     @Inject(method = "interact", at = @At("HEAD"))
     private void windowedguis$captureEntityInteract(Player player, Entity target,
-                                                     InteractionHand hand,
-                                                     CallbackInfoReturnable<?> cir)
-    {
-        if (target != null) WindowManager.captureInteraction(target.getUUID());
-    }
-
-    @Inject(method = "interactAt", at = @At("HEAD"))
-    private void windowedguis$captureEntityInteractAt(Player player, Entity target,
                                                        EntityHitResult hit,
                                                        InteractionHand hand,
                                                        CallbackInfoReturnable<?> cir)
@@ -86,17 +78,17 @@ public abstract class MultiPlayerGameModeMixin
         }
     }
 
-    @Inject(method = "handleInventoryMouseClick", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "handleContainerInput", at = @At("HEAD"), cancellable = true)
     private void windowedguis$beforeMouseClick(int containerId, int slotId, int button,
-                                                ClickType type, Player player, CallbackInfo ci)
+                                                ContainerInput type, Player player, CallbackInfo ci)
     {
-        if (slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE && type != ClickType.QUICK_CRAFT
+        if (slotId == AbstractContainerMenu.SLOT_CLICKED_OUTSIDE && type != ContainerInput.QUICK_CRAFT
             && !WindowManager.canThrowHeldItem())
         {
             ci.cancel();
             return;
         }
-        if (type == ClickType.QUICK_MOVE && WindowManager.refusesShiftClick(player.containerMenu)
+        if (type == ContainerInput.QUICK_MOVE && WindowManager.refusesShiftClick(player.containerMenu)
             || ShiftTarget.redirect(slotId, type))
         {
             ci.cancel();
@@ -109,9 +101,9 @@ public abstract class MultiPlayerGameModeMixin
         LandingFlash.beforeClick(player.containerMenu, type);
     }
 
-    @Inject(method = "handleInventoryMouseClick", at = @At("RETURN"))
+    @Inject(method = "handleContainerInput", at = @At("RETURN"))
     private void windowedguis$afterMouseClick(int containerId, int slotId, int button,
-                                               ClickType type, Player player, CallbackInfo ci)
+                                               ContainerInput type, Player player, CallbackInfo ci)
     {
         LandingFlash.afterClick();
     }

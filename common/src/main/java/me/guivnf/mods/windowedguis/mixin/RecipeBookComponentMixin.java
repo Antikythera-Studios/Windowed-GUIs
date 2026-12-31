@@ -24,13 +24,13 @@ public abstract class RecipeBookComponentMixin
     private static final Map<RecipeBookType, WeakReference<RecipeBookComponentMixin>> windowedguis$SHOWN = new HashMap<>();
 
     @Shadow @Final private RecipeBookPage recipeBookPage;
-    @Shadow protected RecipeBookMenu<?, ?> menu;
+    @Shadow @Final protected RecipeBookMenu menu;
     @Shadow private boolean visible;
 
     @Unique private boolean windowedguis$initialized;
 
     @Inject(method = "updateCollections", at = @At("HEAD"))
-    private void windowedguis$replaceOtherBook(boolean resetPage, CallbackInfo ci)
+    private void windowedguis$replaceOtherBook(boolean resetPage, boolean filtering, CallbackInfo ci)
     {
         WeakReference<RecipeBookComponentMixin> shown = windowedguis$SHOWN.get(menu.getRecipeBookType());
         RecipeBookComponentMixin other = shown == null ? null : shown.get();

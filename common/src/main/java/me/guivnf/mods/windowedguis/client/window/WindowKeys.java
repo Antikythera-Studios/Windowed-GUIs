@@ -2,15 +2,18 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
+import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
 public final class WindowKeys
 {
-    private static final String CATEGORY = "key.categories.windowedguis";
+    private static final KeyMapping.Category CATEGORY =
+        KeyMapping.Category.register(Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "windows"));
 
     static final KeyMapping SEARCH = key("search", GLFW.GLFW_KEY_H);
     static final KeyMapping TIDY = key("tidy", GLFW.GLFW_KEY_Y);

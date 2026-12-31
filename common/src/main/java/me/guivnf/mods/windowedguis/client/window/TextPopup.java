@@ -1,17 +1,19 @@
 package me.guivnf.mods.windowedguis.client.window;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.PreeditEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 abstract class TextPopup
 {
     static final int PADDING = 5;
     static final int FIELD_HEIGHT = 14;
     private static final int TEXT_INSET = 3;
-    private static final float ABOVE_ITEMS = 400f;
 
     final EditBox box;
     private boolean open;
@@ -25,7 +27,7 @@ abstract class TextPopup
 
     abstract Area area();
     abstract Area fieldArea(Area area);
-    abstract void renderExtras(GuiGraphics gg, Area area, int mouseX, int mouseY);
+    abstract void renderExtras(GuiGraphicsExtractor gg, Area area, int mouseX, int mouseY);
     abstract void submit();
     abstract void clickInside(Area area, double mx, double my);
 
@@ -63,19 +65,17 @@ abstract class TextPopup
         return open && area().contains(mx, my);
     }
 
-    void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    void render(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partial)
     {
         if (!open) return;
         Area area = area();
-        gg.pose().pushPose();
-        gg.pose().translate(0f, 0f, ABOVE_ITEMS);
+        gg.nextStratum();
         Sprite.PANEL.draw(gg, area);
         Sprite.TEXT_FIELD.draw(gg, fieldArea(area), box.isFocused() ? 1 : 0);
         layoutBox(area);
         box.setTextColor(GuiColors.TEXT_IN_FIELD.argb());
-        box.render(gg, mouseX, mouseY, partial);
+        box.extractRenderState(gg, mouseX, mouseY, partial);
         renderExtras(gg, area, mouseX, mouseY);
-        gg.pose().popPose();
     }
 
     private void layoutBox(Area area)
@@ -86,9 +86,11 @@ abstract class TextPopup
         box.setWidth(field.width() - 2 * TEXT_INSET);
     }
 
-    boolean mouseClicked(double mx, double my, int button)
+    boolean mouseClicked(MouseButtonEvent event, boolean doubleClick)
     {
         if (!open) return false;
+        double mx = event.x();
+        double my = event.y();
         Area area = area();
         if (!area.contains(mx, my))
         {
@@ -99,30 +101,37 @@ abstract class TextPopup
         if (fieldArea(area).contains(mx, my))
         {
             box.setFocused(true);
-            box.mouseClicked(mx, my, button);
+            box.mouseClicked(event, doubleClick);
         }
         else clickInside(area, mx, my);
         return true;
     }
 
-    boolean keyPressed(int key, int scancode, int mods)
+    boolean keyPressed(KeyEvent event)
     {
         if (!open) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE)
+        if (event.isEscape())
         {
             close();
             return true;
         }
         if (!box.isFocused()) return false;
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) submit();
-        else box.keyPressed(key, scancode, mods);
+        if (event.isConfirmation()) submit();
+        else box.keyPressed(event);
         return true;
     }
 
-    boolean charTyped(char c, int mods)
+    boolean charTyped(CharacterEvent event)
     {
         if (!isTyping()) return false;
-        box.charTyped(c, mods);
+        box.charTyped(event);
+        return true;
+    }
+
+    boolean preeditUpdated(PreeditEvent event)
+    {
+        if (!isTyping()) return false;
+        box.preeditUpdated(event);
         return true;
     }
 }

@@ -1,6 +1,5 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.api.WindowedGuisApi;
@@ -16,17 +15,19 @@ import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -87,9 +88,8 @@ public final class Tab
 
     private static boolean isArmorSlot(Slot slot)
     {
-        int index = slot.getContainerSlot();
-        return slot.container instanceof Inventory inventory
-            && index >= inventory.items.size() && index < inventory.items.size() + inventory.armor.size();
+        EquipmentSlot equipment = slot.container instanceof Inventory ? Inventory.EQUIPMENT_SLOT_MAPPING.get(slot.getContainerSlot()) : null;
+        return equipment != null && equipment.getType() == EquipmentSlot.Type.HUMANOID_ARMOR;
     }
 
     public void initOnce(Minecraft mc)
@@ -97,7 +97,7 @@ public final class Tab
         if (initialized) return;
         readNaturalSize();
         showName();
-        child.init(mc, screenW(), naturalH);
+        child.init(screenW(), naturalH);
         afterInit();
         WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
         initialized = true;
@@ -119,7 +119,7 @@ public final class Tab
     void applyName()
     {
         showName();
-        child.resize(Minecraft.getInstance(), screenW(), naturalH);
+        child.resize(screenW(), naturalH);
         afterInit();
         WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
     }
@@ -186,12 +186,12 @@ public final class Tab
         {
             cropLayout = layout;
             crop = InventoryCropFinder.find(child, naturalW, naturalH,
-                gg -> HeldTooltips.during(() -> render(gg, -InventoryCrop.FAR_OUT, -InventoryCrop.FAR_OUT, 0f)));
+                gg -> render(gg, -InventoryCrop.FAR_OUT, -InventoryCrop.FAR_OUT, 0f));
         }
         return overlaid ? null : crop;
     }
 
-    void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    void render(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partial)
     {
         try
         {
@@ -202,7 +202,9 @@ public final class Tab
                     WindowManager.getOrCreateDesktop().withFrameOf(child, () ->
                     {
                         ScreenEventBridge.beforeRender(child, gg, mouseX, mouseY, partial);
-                        child.render(gg, mouseX, mouseY, partial);
+                        child.extractBackground(gg, mouseX, mouseY, partial);
+                        gg.nextStratum();
+                        child.extractRenderState(gg, mouseX, mouseY, partial);
                     });
                 }));
         }
@@ -236,16 +238,22 @@ public final class Tab
     {
         if (!initialized || !readNaturalSize() && child.width == screenW()) return false;
         int attempts = 0;
-        do child.resize(mc, screenW(), naturalH);
+        do child.resize(screenW(), naturalH);
         while ((readNaturalSize() || child.width != screenW()) && ++attempts < MAX_REFITS);
         afterInit();
         WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
         return true;
     }
 
-    private RecipeBookComponent recipeBook()
+    private <T> T childOf(Class<T> type)
     {
-        return child instanceof RecipeUpdateListener screen ? screen.getRecipeBookComponent() : null;
+        for (GuiEventListener listener : child.children()) if (type.isInstance(listener)) return type.cast(listener);
+        return null;
+    }
+
+    private RecipeBookComponent<?> recipeBook()
+    {
+        return childOf(RecipeBookComponent.class);
     }
 
     private boolean isRecipeBookOpen()
@@ -278,8 +286,8 @@ public final class Tab
         AbstractContainerScreenAccessor access = (AbstractContainerScreenAccessor) child;
         int left = access.windowedguis$getLeftPos();
         int top = access.windowedguis$getTopPos();
-        return access.windowedguis$hasClickedOutside(-reach, -reach, left, top, 0)
-            && !access.windowedguis$hasClickedOutside(x, y, left, top, 0);
+        return access.windowedguis$hasClickedOutside(-reach, -reach, left, top)
+            && !access.windowedguis$hasClickedOutside(x, y, left, top);
     }
 
     void removeChild()
@@ -337,52 +345,36 @@ public final class Tab
         return null;
     }
 
-    private static final ResourceLocation
-        WINDOWEDGUIS_GLINT = ResourceLocation.withDefaultNamespace(
+    private static final Identifier
+        WINDOWEDGUIS_GLINT = Identifier.withDefaultNamespace(
             "textures/misc/enchanted_glint_item.png");
 
     private static final int GLINT_TEX = 128;
+    private static final int GLINT_TINT = 0x908C80F2;
     private static final long GLINT_U_PERIOD_MS = 13750L;
     private static final long GLINT_V_PERIOD_MS = 3750L;
 
-    private boolean renderPlayerFace(GuiGraphics gg,
+    private boolean renderPlayerFace(GuiGraphicsExtractor gg,
                                                    int x, int y, int size, boolean glint)
     {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
-        ResourceLocation skin = mc.player.getSkin().texture();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-
-        gg.blit(skin, x, y, size, size, 8f, 8f, 8, 8, 64, 64);
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        gg.blit(skin, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
-        RenderSystem.disableBlend();
+        Identifier skin = mc.player.getSkin().body().texturePath();
+        gg.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8f, 8f, size, size, 8, 8, 64, 64);
+        gg.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 40f, 8f, size, size, 8, 8, 64, 64);
 
         if (glint)
         {
-            RenderSystem.enableBlend();
-            RenderSystem.blendFuncSeparate(
-                GlStateManager.SourceFactor.SRC_COLOR,
-                GlStateManager.DestFactor.ONE,
-                GlStateManager.SourceFactor.ZERO,
-                GlStateManager.DestFactor.ONE);
-            RenderSystem.setShaderColor(0.55f, 0.5f, 0.95f, 1.0f);
             long now = System.currentTimeMillis();
             float uOff = (now % GLINT_U_PERIOD_MS) / (float) GLINT_U_PERIOD_MS * GLINT_TEX;
             float vOff = (now % GLINT_V_PERIOD_MS) / (float) GLINT_V_PERIOD_MS * GLINT_TEX;
             int window = Math.max(8, Math.min(GLINT_TEX, size * 2));
-            gg.blit(WINDOWEDGUIS_GLINT,
-                x, y, size, size, uOff, vOff, window, window, GLINT_TEX, GLINT_TEX);
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableBlend();
+            gg.blit(RenderPipelines.MOJANG_LOGO, WINDOWEDGUIS_GLINT, x, y, uOff, vOff, size, size, window, window, GLINT_TEX, GLINT_TEX, GLINT_TINT);
         }
         return true;
     }
 
-    public void renderIcon(GuiGraphics gg, int x, int y, int size)
+    public void renderIcon(GuiGraphicsExtractor gg, int x, int y, int size)
     {
         Item chosen = WindowNames.get(savedKey).icon();
         if (chosen != null)
@@ -403,7 +395,7 @@ public final class Tab
         renderItemIcon(gg, taskbarIcon(), x, y, size);
     }
 
-    private static void renderItemIcon(GuiGraphics gg, ItemStack icon, int x, int y, int size)
+    private static void renderItemIcon(GuiGraphicsExtractor gg, ItemStack icon, int x, int y, int size)
     {
         if (icon.isEmpty()) return;
         if (size == 16)
@@ -412,15 +404,11 @@ public final class Tab
             return;
         }
         float scale = size / 16.0f;
-        Matrix4fStack mv =
-            RenderSystem.getModelViewStack();
-        mv.pushMatrix();
-        mv.translate(x, y, 0.0f);
-        mv.scale(scale, scale, 1.0f);
-        RenderSystem.applyModelViewMatrix();
+        gg.pose().pushMatrix();
+        gg.pose().translate(x, y);
+        gg.pose().scale(scale, scale);
         IconRenderCompat.renderItem(gg, icon, 0, 0);
-        mv.popMatrix();
-        RenderSystem.applyModelViewMatrix();
+        gg.pose().popMatrix();
     }
 
     public ItemStack taskbarIcon()
@@ -435,7 +423,7 @@ public final class Tab
                 blockIcon = BlockPicker.pick(mc.player, mc.level, state, pos);
                 if (blockIcon.isEmpty()) blockIcon = new ItemStack(state.getBlock());
                 if (blockIcon.isEmpty())
-                    blockIcon = new ItemStack(BuiltInRegistries.ITEM.get(BuiltInRegistries.BLOCK.getKey(state.getBlock())));
+                    blockIcon = new ItemStack(BuiltInRegistries.ITEM.getValue(BuiltInRegistries.BLOCK.getKey(state.getBlock())));
             }
             if (!blockIcon.isEmpty()) return blockIcon;
         }
@@ -444,8 +432,7 @@ public final class Tab
             if (cachedEntityIcon == null && mc.level != null)
             {
                 Entity entity = findEntity(uuid);
-                SpawnEggItem egg = entity == null ? null : SpawnEggItem.byId(entity.getType());
-                if (egg != null) cachedEntityIcon = new ItemStack(egg);
+                if (entity != null) cachedEntityIcon = SpawnEggItem.byId(entity.getType()).map(ItemStack::new).orElse(null);
             }
             if (cachedEntityIcon != null) return cachedEntityIcon;
         }

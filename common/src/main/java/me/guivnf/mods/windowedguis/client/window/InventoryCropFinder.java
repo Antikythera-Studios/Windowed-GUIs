@@ -3,7 +3,7 @@ package me.guivnf.mods.windowedguis.client.window;
 import me.guivnf.mods.windowedguis.client.window.BackgroundImage.Span;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -66,7 +66,7 @@ final class InventoryCropFinder
         this.inventory = inventorySlots(shown);
     }
 
-    static InventoryCrop find(AbstractContainerScreen<?> screen, int width, int height, Consumer<GuiGraphics> wholeScreen)
+    static InventoryCrop find(AbstractContainerScreen<?> screen, int width, int height, Consumer<GuiGraphicsExtractor> wholeScreen)
     {
         InventoryCropFinder finder = new InventoryCropFinder(screen, width, height);
         if (finder.inventory.isEmpty()) return null;
@@ -91,11 +91,11 @@ final class InventoryCropFinder
         labelTop = labelTop(topPos + access.windowedguis$getInventoryLabelY(), top);
     }
 
-    private boolean readImages(Consumer<GuiGraphics> wholeScreen)
+    private boolean readImages(Consumer<GuiGraphicsExtractor> wholeScreen)
     {
         boolean wider = left < FRAME_MARGIN || right > width - FRAME_MARGIN;
         background = BackgroundImage.capture(screen, width, height, wider,
-            gg -> access.windowedguis$renderBg(gg, 0f, -InventoryCrop.FAR_OUT, -InventoryCrop.FAR_OUT));
+            gg -> screen.extractBackground(gg, -InventoryCrop.FAR_OUT, -InventoryCrop.FAR_OUT, 0f));
         whole = BackgroundImage.capture(screen, width, height, wider, wholeScreen);
         if (background == null || whole == null) return false;
         drawnWhole = background.frameAt(bottom, left, right) == null && whole.frameAt(bottom, left, right) != null;
@@ -274,7 +274,7 @@ final class InventoryCropFinder
     private static List<Slot> inventorySlots(List<Slot> slots)
     {
         List<Slot> own = slots.stream().filter(slot -> slot.container instanceof Inventory inventory
-            && slot.getContainerSlot() < inventory.items.size()).toList();
+            && slot.getContainerSlot() < inventory.getNonEquipmentItems().size()).toList();
         if (own.size() >= COLUMNS * ROWS) return own;
         for (int first = slots.size() - COLUMNS * (ROWS + 1); first >= 0; first--)
         {

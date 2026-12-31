@@ -2,10 +2,11 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import me.guivnf.mods.windowedguis.compat.McCompat;
 import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 
 import java.util.ArrayList;
@@ -144,24 +145,25 @@ final class OverlayWidgets
         }
     }
 
-    static void render(DesktopScreen desktop, GuiGraphics gg, int mouseX, int mouseY, float partial)
+    static void render(DesktopScreen desktop, GuiGraphicsExtractor gg, int mouseX, int mouseY, float partial)
     {
         for (AbstractWidget widget : floating(desktop))
         {
             int offsetX = offsetX(desktop, widget);
             int offsetY = offsetY(desktop, widget);
-            gg.pose().pushPose();
-            gg.pose().translate(offsetX, offsetY, 0);
-            widget.render(gg, mouseX - offsetX, mouseY - offsetY, partial);
-            gg.pose().popPose();
+            gg.pose().pushMatrix();
+            gg.pose().translate(offsetX, offsetY);
+            widget.extractRenderState(gg, mouseX - offsetX, mouseY - offsetY, partial);
+            gg.pose().popMatrix();
         }
     }
 
-    static boolean mouseClicked(DesktopScreen desktop, double mx, double my, int button)
+    static boolean mouseClicked(DesktopScreen desktop, MouseButtonEvent event, boolean doubleClick)
     {
         for (AbstractWidget widget : floating(desktop))
         {
-            if (widget.mouseClicked(mx - offsetX(desktop, widget), my - offsetY(desktop, widget), button)) return true;
+            MouseButtonEvent shifted = new MouseButtonEvent(event.x() - offsetX(desktop, widget), event.y() - offsetY(desktop, widget), event.buttonInfo());
+            if (widget.mouseClicked(shifted, doubleClick)) return true;
         }
         return false;
     }

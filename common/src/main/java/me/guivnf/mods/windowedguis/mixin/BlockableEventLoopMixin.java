@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(BlockableEventLoop.class)
 public abstract class BlockableEventLoopMixin
 {
-    @ModifyVariable(method = "tell(Ljava/lang/Runnable;)V", at = @At("HEAD"), argsOnly = true)
+    @ModifyVariable(method = "schedule(Ljava/lang/Runnable;)V", at = @At("HEAD"), argsOnly = true)
     private Runnable windowedguis$bindMenuContext(Runnable task)
     {
         return (Object) this instanceof Minecraft ? ScreenContext.bind(task) : task;

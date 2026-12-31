@@ -3,9 +3,7 @@ package me.guivnf.mods.windowedguis.mixin;
 import me.guivnf.mods.windowedguis.server.MenuSession;
 import me.guivnf.mods.windowedguis.server.MenuSessionHolder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -52,14 +50,14 @@ public abstract class ServerPlayerMixin implements MenuSessionHolder
         windowedguis$menuSession().setOpening(false);
     }
 
-    @Inject(method = "openHorseInventory", at = @At("HEAD"))
-    private void windowedguis$beginOpenHorse(AbstractHorse horse, Container container, CallbackInfo ci)
+    @Inject(method = {"openHorseInventory", "openNautilusInventory"}, at = @At("HEAD"))
+    private void windowedguis$beginOpenHorse(CallbackInfo ci)
     {
         windowedguis$menuSession().setOpening(true);
     }
 
-    @Inject(method = "openHorseInventory", at = @At("RETURN"))
-    private void windowedguis$endOpenHorse(AbstractHorse horse, Container container, CallbackInfo ci)
+    @Inject(method = {"openHorseInventory", "openNautilusInventory"}, at = @At("RETURN"))
+    private void windowedguis$endOpenHorse(CallbackInfo ci)
     {
         windowedguis$menuSession().setOpening(false);
     }

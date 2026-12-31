@@ -6,8 +6,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.client.draw.Offscreen;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import org.joml.Matrix4f;
@@ -20,9 +21,6 @@ import org.joml.Matrix4fStack;
 
 final class BackgroundImage
 {
-    private static final float NEAR = 1000.0f;
-    private static final float FAR = 21000.0f;
-    private static final float DEPTH = -11000.0f;
     private static final int MAX_OPAQUE = 128;
     private static final int MIN_OPAQUE = 8;
     private static final int SIDE = 24;
@@ -49,63 +47,22 @@ final class BackgroundImage
     }
 
     static BackgroundImage capture(AbstractContainerScreen<?> screen, int width, int height, boolean wider,
-                                   Consumer<GuiGraphics> drawing)
+                                   Consumer<GuiGraphicsExtractor> drawing)
     {
-        Minecraft mc = Minecraft.getInstance();
-        GuiGraphics gg = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-        RenderTarget target = new TextureTarget(width + 2 * SIDE, height, true, Minecraft.ON_OSX);
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        RenderSystem.backupProjectionMatrix();
-        modelView.pushMatrix();
-        WindowManager.beginRender(0.0, 0.0, 1f);
-        RenderSystem.disableBlend();
-        WindowScissor.suspend();
         try
         {
-            target.setClearColor(0f, 0f, 0f, 0f);
-            target.clear(Minecraft.ON_OSX);
-            target.bindWrite(true);
-            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, target.width, height, 0f, NEAR, FAR), VertexSorting.ORTHOGRAPHIC_Z);
-            modelView.identity();
-            modelView.translate(SIDE, 0.0f, DEPTH);
-            RenderSystem.applyModelViewMatrix();
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            drawing.accept(gg);
-            gg.flush();
-            return read(target, wider);
+            int[] pixels = Offscreen.draw(width + 2 * SIDE, height, gg ->
+            {
+                gg.pose().translate(SIDE, 0f);
+                WindowManager.duringRender(gg, () -> drawing.accept(gg));
+            });
+            return new BackgroundImage(width, height, pixels, wider);
         }
         catch (RuntimeException e)
         {
             WindowedGuisMod.LOGGER.warn("Reading the background of {} failed", screen.getClass().getName(), e);
             return null;
         }
-        finally
-        {
-            WindowManager.endRender();
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            modelView.popMatrix();
-            RenderSystem.applyModelViewMatrix();
-            RenderSystem.restoreProjectionMatrix();
-            target.destroyBuffers();
-            mc.getMainRenderTarget().bindWrite(true);
-        }
-    }
-
-    private static BackgroundImage read(RenderTarget target, boolean wider)
-    {
-        int width = target.width;
-        int height = target.height;
-        int[] pixels = new int[width * height];
-        try (NativeImage image = new NativeImage(width, height, false))
-        {
-            RenderSystem.bindTexture(target.getColorTextureId());
-            image.downloadTexture(0, false);
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++) pixels[y * width + x] = image.getPixelRGBA(x, height - 1 - y);
-            }
-        }
-        return new BackgroundImage(width - 2 * SIDE, height, pixels, wider);
     }
 
     private static int opaqueFrom(int[] pixels)

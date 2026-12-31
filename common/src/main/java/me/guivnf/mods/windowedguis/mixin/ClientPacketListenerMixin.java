@@ -14,10 +14,7 @@ import net.minecraft.network.protocol.game.ClientboundPlaceGhostRecipePacket;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.item.crafting.RecipeManager;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -30,9 +27,7 @@ public abstract class ClientPacketListenerMixin
     private static final String ON_MAIN_THREAD =
         "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread("
         + "Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;"
-        + "Lnet/minecraft/util/thread/BlockableEventLoop;)V";
-
-    @Shadow @Final private RecipeManager recipeManager;
+        + "Lnet/minecraft/network/PacketProcessor;)V";
 
     @Inject(method = "handleContainerClose",
             at = @At(value = "INVOKE", target = ON_MAIN_THREAD, shift = At.Shift.AFTER), cancellable = true)
@@ -58,9 +53,9 @@ public abstract class ClientPacketListenerMixin
             at = @At(value = "INVOKE", target = ON_MAIN_THREAD, shift = At.Shift.AFTER), cancellable = true)
     private void windowedguis$routeContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci)
     {
-        AbstractContainerMenu menu = WindowManager.findInactiveMenu(packet.getContainerId());
+        AbstractContainerMenu menu = WindowManager.findInactiveMenu(packet.containerId());
         if (menu == null) return;
-        menu.initializeContents(packet.getStateId(), packet.getItems(), packet.getCarriedItem());
+        menu.initializeContents(packet.stateId(), packet.items(), packet.carriedItem());
         ci.cancel();
     }
 
@@ -91,13 +86,9 @@ public abstract class ClientPacketListenerMixin
             at = @At(value = "INVOKE", target = ON_MAIN_THREAD, shift = At.Shift.AFTER), cancellable = true)
     private void windowedguis$routeGhostRecipe(ClientboundPlaceGhostRecipePacket packet, CallbackInfo ci)
     {
-        AbstractContainerScreen<?> screen = WindowManager.findScreen(packet.getContainerId());
+        AbstractContainerScreen<?> screen = WindowManager.findScreen(packet.containerId());
         if (screen == null) return;
-        if (screen instanceof RecipeUpdateListener listener)
-        {
-            recipeManager.byKey(packet.getRecipe()).ifPresent(recipe ->
-                listener.getRecipeBookComponent().setupGhostRecipe(recipe, screen.getMenu().slots));
-        }
+        if (screen instanceof RecipeUpdateListener listener) listener.fillGhostRecipe(packet.recipeDisplay());
         ci.cancel();
     }
 }

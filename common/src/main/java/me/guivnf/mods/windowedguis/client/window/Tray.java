@@ -2,8 +2,9 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import me.guivnf.mods.windowedguis.compat.McCompat;
 import me.guivnf.mods.windowedguis.compat.mindfuldarkness.MindfulDarknessCompat;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
@@ -91,17 +92,17 @@ final class Tray
         return profileButton.y();
     }
 
-    void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    void render(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partial)
     {
         if (!Taskbar.isShown()) return;
         for (Item item : items)
         {
-            gg.pose().pushPose();
-            gg.pose().translate(item.x, item.y, 0);
-            gg.pose().scale(item.scale, item.scale, 1);
-            gg.pose().translate(-McCompat.widgetX(item.widget), -McCompat.widgetY(item.widget), 0);
-            item.widget.render(gg, (int) Math.floor(item.localX(mouseX)), (int) Math.floor(item.localY(mouseY)), partial);
-            gg.pose().popPose();
+            gg.pose().pushMatrix();
+            gg.pose().translate(item.x, item.y);
+            gg.pose().scale(item.scale, item.scale);
+            gg.pose().translate(-McCompat.widgetX(item.widget), -McCompat.widgetY(item.widget));
+            item.widget.extractRenderState(gg, (int) Math.floor(item.localX(mouseX)), (int) Math.floor(item.localY(mouseY)), partial);
+            gg.pose().popMatrix();
         }
     }
 
@@ -110,12 +111,14 @@ final class Tray
         return Taskbar.isShown() && Taskbar.place(start, 0, Taskbar.length() - start, Taskbar.size()).contains(mx, my);
     }
 
-    boolean mouseClicked(double mx, double my, int button)
+    boolean mouseClicked(MouseButtonEvent event, boolean doubleClick)
     {
+        double mx = event.x();
+        double my = event.y();
         if (!contains(mx, my)) return false;
         for (Item item : items)
         {
-            if (item.contains(mx, my) && item.widget.mouseClicked(item.localX(mx), item.localY(my), button)) return true;
+            if (item.contains(mx, my) && item.widget.mouseClicked(new MouseButtonEvent(item.localX(mx), item.localY(my), event.buttonInfo()), doubleClick)) return true;
         }
         return false;
     }

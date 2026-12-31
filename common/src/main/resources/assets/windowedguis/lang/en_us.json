@@ -53,7 +53,7 @@
   "windowedguis.version.you_old": "Windowed GUIs is off: your version of the mod is older than the server's. Update it to use windows here.",
   "windowedguis.version.you_old.known": "Windowed GUIs is off: the server has a newer version of the mod (%s, yours is %s). Update yours to use windows here.",
   "windowedguis.key_hint": "%s (%s)",
-  "key.categories.windowedguis": "Windowed GUIs",
+  "key.category.windowedguis.windows": "Windowed GUIs",
   "key.windowedguis.search": "Search Open Windows",
   "key.windowedguis.tidy": "Tidy Up Windows",
   "key.windowedguis.peek": "Peek Behind Windows",

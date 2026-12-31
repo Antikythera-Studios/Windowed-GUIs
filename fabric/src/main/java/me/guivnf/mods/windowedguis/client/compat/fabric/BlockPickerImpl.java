@@ -12,6 +12,6 @@ public final class BlockPickerImpl
 
     public static ItemStack pick(Player player, Level level, BlockState state, BlockPos pos)
     {
-        return state.getBlock().getCloneItemStack(level, pos, state);
+        return state.getCloneItemStack(level, pos, true);
     }
 }

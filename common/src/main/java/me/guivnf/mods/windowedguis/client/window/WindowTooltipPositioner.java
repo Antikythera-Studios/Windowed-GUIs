@@ -1,32 +1,32 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.util.Mth;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
+import org.joml.Vector2f;
 import org.joml.Vector2i;
 import org.joml.Vector2ic;
 
-public record WindowTooltipPositioner(ClientTooltipPositioner original) implements ClientTooltipPositioner
+public record WindowTooltipPositioner(ClientTooltipPositioner original, Matrix3x2f frame) implements ClientTooltipPositioner
 {
-    public static ClientTooltipPositioner wrap(ClientTooltipPositioner positioner)
+    public static ClientTooltipPositioner wrap(ClientTooltipPositioner positioner, Matrix3x2fc frame)
     {
-        return positioner instanceof WindowTooltipPositioner ? positioner : new WindowTooltipPositioner(positioner);
+        return positioner == DefaultTooltipPositioner.INSTANCE || positioner instanceof WindowTooltipPositioner
+            ? positioner
+            : new WindowTooltipPositioner(positioner, new Matrix3x2f(frame));
     }
 
     @Override
     public Vector2ic positionTooltip(int screenWidth, int screenHeight, int mouseX, int mouseY, int width, int height)
     {
-        Matrix4f window = RenderSystem.getModelViewMatrix();
-        float scale = window.m00();
-        float left = window.m30();
-        float top = window.m31();
-        if (scale <= 0f || scale == 1f && left == 0f && top == 0f)
-        {
-            return original.positionTooltip(screenWidth, screenHeight, mouseX, mouseY, width, height);
-        }
-        Vector2ic onScreen = original.positionTooltip(screenWidth, screenHeight, Math.round(left + mouseX * scale),
-            Math.round(top + mouseY * scale), Mth.ceil(width * scale), Mth.ceil(height * scale));
-        return new Vector2i(Math.round((onScreen.x() - left) / scale), Math.round((onScreen.y() - top) / scale));
+        Matrix3x2f back = frame.invert(new Matrix3x2f());
+        Vector2f mouse = back.transformPosition(new Vector2f(mouseX, mouseY));
+        Vector2f end = back.transformPosition(new Vector2f(screenWidth, screenHeight));
+        Vector2ic inFrame = original.positionTooltip(Mth.floor(end.x), Mth.floor(end.y), Math.round(mouse.x), Math.round(mouse.y), width, height);
+        Vector2f position = frame.transformPosition(new Vector2f(inFrame.x(), inFrame.y()));
+        return new Vector2i(Mth.clamp(Math.round(position.x), 4, Math.max(4, screenWidth - width - 4)),
+            Mth.clamp(Math.round(position.y), 4, Math.max(4, screenHeight - height - 4)));
     }
 }

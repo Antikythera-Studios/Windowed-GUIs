@@ -1,10 +1,10 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import net.minecraft.Util;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Util;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 
 import java.util.HashMap;
@@ -13,7 +13,6 @@ import java.util.Map;
 public final class LandingFlash
 {
     private static final long DURATION_MS = 700;
-    private static final float ABOVE_ITEMS = 250f;
 
     private static final Map<Object, Long> LANDED = new HashMap<>();
     private static AbstractContainerMenu watched;
@@ -26,9 +25,9 @@ public final class LandingFlash
         return slot.container instanceof Inventory ? Integer.valueOf(slot.getContainerSlot()) : slot;
     }
 
-    public static void beforeClick(AbstractContainerMenu menu, ClickType type)
+    public static void beforeClick(AbstractContainerMenu menu, ContainerInput type)
     {
-        watched = type == ClickType.QUICK_MOVE ? menu : null;
+        watched = type == ContainerInput.QUICK_MOVE ? menu : null;
         if (watched != null) counts = menu.slots.stream().mapToInt(slot -> slot.getItem().getCount()).toArray();
     }
 
@@ -52,16 +51,13 @@ public final class LandingFlash
         watched = null;
     }
 
-    static void render(GuiGraphics gg, Slot slot)
+    static void render(GuiGraphicsExtractor gg, Slot slot)
     {
         if (LANDED.isEmpty() || !slot.hasItem()) return;
         Long start = LANDED.get(identify(slot));
         if (start == null) return;
         float left = 1f - (Util.getMillis() - start) / (float) DURATION_MS;
         if (left <= 0f) return;
-        gg.pose().pushPose();
-        gg.pose().translate(0f, 0f, ABOVE_ITEMS);
         Sprite.LANDED.drawFaded(gg, slot.x, slot.y, left);
-        gg.pose().popPose();
     }
 }

@@ -4,19 +4,19 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 public final class McCompat
 {
     private McCompat() {}
 
-    public static ResourceLocation itemKey(Item item)
+    public static Identifier itemKey(Item item)
     {
         return BuiltInRegistries.ITEM.getKey(item);
     }
 
-    public static Item itemFromKey(ResourceLocation id)
+    public static Item itemFromKey(Identifier id)
     {
         return BuiltInRegistries.ITEM.getOptional(id).orElse(null);
     }

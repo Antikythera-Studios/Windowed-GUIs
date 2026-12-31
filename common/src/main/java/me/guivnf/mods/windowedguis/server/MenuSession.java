@@ -1,10 +1,12 @@
 package me.guivnf.mods.windowedguis.server;
 
+import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerMenuAccessor;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -13,8 +15,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.RemoteSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 
 public final class MenuSession
@@ -147,7 +151,7 @@ public final class MenuSession
         if (usingHand != null)
         {
             hostSlots.put(menu, usingHand == InteractionHand.MAIN_HAND
-                ? player.getInventory().selected
+                ? player.getInventory().getSelectedSlot()
                 : Inventory.SLOT_OFFHAND);
         }
     }
@@ -350,21 +354,21 @@ public final class MenuSession
     public void setCreativeCursor(ItemStack stack)
     {
         player.inventoryMenu.setCarried(stack);
-        claimCursor(stack);
+        claimCursor(cursor -> cursor.force(stack));
     }
 
-    private void claimCursor(ItemStack stack)
+    private void claimCursor(Consumer<RemoteSlot> claim)
     {
-        player.inventoryMenu.setRemoteCarried(stack);
-        for (AbstractContainerMenu menu : open.values()) menu.setRemoteCarried(stack);
+        claim.accept(((AbstractContainerMenuAccessor) player.inventoryMenu).windowedguis$getRemoteCarried());
+        for (AbstractContainerMenu menu : open.values()) claim.accept(((AbstractContainerMenuAccessor) menu).windowedguis$getRemoteCarried());
     }
 
     public void acceptPrediction(AbstractContainerMenu clicked, ServerboundContainerClickPacket packet)
     {
-        if (packet.getStateId() != clicked.getStateId()) markClientOutdated();
-        claimCursor(packet.getCarriedItem());
+        if (packet.stateId() != clicked.getStateId()) markClientOutdated();
+        claimCursor(cursor -> cursor.receive(packet.carriedItem()));
         if (open.isEmpty()) return;
-        for (Int2ObjectMap.Entry<ItemStack> change : packet.getChangedSlots().int2ObjectEntrySet())
+        for (Int2ObjectMap.Entry<HashedStack> change : packet.changedSlots().int2ObjectEntrySet())
         {
             int index = change.getIntKey();
             if (index < 0 || index >= clicked.slots.size()) continue;
@@ -375,11 +379,11 @@ public final class MenuSession
         }
     }
 
-    private static void claimSlot(AbstractContainerMenu menu, AbstractContainerMenu clicked, Slot slot, ItemStack stack)
+    private static void claimSlot(AbstractContainerMenu menu, AbstractContainerMenu clicked, Slot slot, HashedStack stack)
     {
         if (menu == clicked) return;
         menu.findSlot(slot.container, slot.getContainerSlot())
-            .ifPresent(index -> menu.setRemoteSlotNoCopy(index, stack));
+            .ifPresent(index -> menu.setRemoteSlotUnsafe(index, stack));
     }
 
     private Set<Integer> uncertainSlots(AbstractContainerMenu menu)
@@ -387,7 +391,7 @@ public final class MenuSession
         return uncertainResults.computeIfAbsent(menu, key -> new HashSet<>());
     }
 
-    public void beforeClick(AbstractContainerMenu clicked, int slotIndex, int button, ClickType type)
+    public void beforeClick(AbstractContainerMenu clicked, int slotIndex, int button, ContainerInput type)
     {
         Set<Integer> uncertain = uncertainSlots(clicked);
         if (slotIndex >= 0 && clicked.isValidSlotIndex(slotIndex)) uncertain.add(slotIndex);
@@ -396,7 +400,7 @@ public final class MenuSession
 
     public void beforeHandAction(boolean swapsHands)
     {
-        int selected = player.getInventory().selected;
+        int selected = player.getInventory().getSelectedSlot();
         closeHosted(null, hostSlot -> hostSlot == selected || swapsHands && hostSlot == Inventory.SLOT_OFFHAND);
     }
 
@@ -409,9 +413,9 @@ public final class MenuSession
         }
     }
 
-    private boolean touches(AbstractContainerMenu clicked, int slotIndex, int button, ClickType type, int hostSlot)
+    private boolean touches(AbstractContainerMenu clicked, int slotIndex, int button, ContainerInput type, int hostSlot)
     {
-        if (type == ClickType.SWAP && button == hostSlot) return true;
+        if (type == ContainerInput.SWAP && button == hostSlot) return true;
         if (slotIndex < 0 || slotIndex >= clicked.slots.size()) return false;
         Slot slot = clicked.getSlot(slotIndex);
         if (slot.container == player.getInventory()) return slot.getContainerSlot() == hostSlot;

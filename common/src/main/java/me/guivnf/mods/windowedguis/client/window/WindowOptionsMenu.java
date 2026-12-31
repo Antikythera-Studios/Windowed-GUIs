@@ -2,7 +2,7 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -215,12 +215,11 @@ final class WindowOptionsMenu
         return true;
     }
 
-    void render(GuiGraphics gg, int mouseX, int mouseY)
+    void render(GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         if (!open) return;
         Font font = Minecraft.getInstance().font;
-        gg.pose().pushPose();
-        gg.pose().translate(0.0, 0.0, 400.0);
+        gg.nextStratum();
         Sprite.PANEL.draw(gg, area());
         Row hovered = rowAt(mouseX, mouseY);
         for (Row row : rows())
@@ -232,15 +231,14 @@ final class WindowOptionsMenu
             else if (row == Row.COLORS) renderColors(gg, mouseX, mouseY);
             else renderReset(gg, font, area, row == hovered);
         }
-        gg.pose().popPose();
     }
 
-    private static void renderSeparator(GuiGraphics gg, Area area)
+    private static void renderSeparator(GuiGraphicsExtractor gg, Area area)
     {
         Sprite.SEPARATOR.draw(gg, area.x(), area.y() + 1, area.width(), Sprite.SEPARATOR.height, 0, 0, Sprite.NO_TINT);
     }
 
-    private void renderSwitch(GuiGraphics gg, Font font, Row row, Area area, boolean hovered)
+    private void renderSwitch(GuiGraphicsExtractor gg, Font font, Row row, Area area, boolean hovered)
     {
         boolean on = isOn(row);
         if (hovered) Sprite.ROW.draw(gg, area);
@@ -251,7 +249,7 @@ final class WindowOptionsMenu
         drawFitting(gg, font, row.text(), textX, area.y() + 3, right - 2 - textX);
     }
 
-    private void renderSlider(GuiGraphics gg, Font font, Area area, int mouseX, int mouseY)
+    private void renderSlider(GuiGraphicsExtractor gg, Font font, Area area, int mouseX, int mouseY)
     {
         Area track = track();
         int thumb = track.x() + Math.round(positionOf(window.scale()) * (track.width() - Sprite.SLIDER_THUMB.width));
@@ -260,10 +258,10 @@ final class WindowOptionsMenu
         drawFitting(gg, font, Row.SIZE.text(), area.x() + 2, area.y() + 3, track.x() - area.x() - 4);
         Sprite.SLIDER_TRACK.draw(gg, track);
         Sprite.SLIDER_THUMB.draw(gg, thumb, area.y() + 2, 0, lit ? 1 : 0);
-        gg.drawString(font, value, area.right() - 1 - font.width(value), area.y() + 3, GuiColors.TEXT.argb(), false);
+        gg.text(font, value, area.right() - 1 - font.width(value), area.y() + 3, GuiColors.TEXT.argb(), false);
     }
 
-    private void renderColors(GuiGraphics gg, int mouseX, int mouseY)
+    private void renderColors(GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         int hovered = colorAt(mouseX, mouseY);
         for (int i = 0; i < TAB_COLORS.length; i++)
@@ -276,19 +274,19 @@ final class WindowOptionsMenu
         }
     }
 
-    private static void renderReset(GuiGraphics gg, Font font, Area area, boolean hovered)
+    private static void renderReset(GuiGraphicsExtractor gg, Font font, Area area, boolean hovered)
     {
         String label = font.plainSubstrByWidth(Row.RESET.text().getString(), area.width() - 4);
         Sprite.BUTTON.draw(gg, area, hovered ? 2 : 1);
-        gg.drawString(font, label, area.x() + (area.width() - font.width(label)) / 2, area.y() + 3, GuiColors.TEXT_ON_BUTTON.argb(), true);
+        gg.text(font, label, area.x() + (area.width() - font.width(label)) / 2, area.y() + 3, GuiColors.TEXT_ON_BUTTON.argb(), true);
     }
 
-    private static void drawFitting(GuiGraphics gg, Font font, Component text, int x, int y, int width)
+    private static void drawFitting(GuiGraphicsExtractor gg, Font font, Component text, int x, int y, int width)
     {
-        gg.drawString(font, TaskbarList.fit(font, text.getString(), width), x, y, GuiColors.TEXT.argb(), false);
+        gg.text(font, TaskbarList.fit(font, text.getString(), width), x, y, GuiColors.TEXT.argb(), false);
     }
 
-    boolean renderTooltip(GuiGraphics gg, int mouseX, int mouseY)
+    boolean renderTooltip(GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         if (!contains(mouseX, mouseY)) return false;
         Row row = rowAt(mouseX, mouseY);
@@ -297,12 +295,12 @@ final class WindowOptionsMenu
         List<FormattedCharSequence> lines = font.split(row.hint(), HINT_WIDTH);
         Area menu = area();
         int y = areaOf(row).y();
-        gg.renderTooltip(font, lines, (screenWidth, screenHeight, x, ignored, width, height) ->
+        gg.setTooltipForNextFrame(font, lines, (screenWidth, screenHeight, x, ignored, width, height) ->
         {
             int right = menu.right() + HINT_GAP;
             int side = right + width + HINT_GAP <= screenWidth ? right : Math.max(HINT_GAP, menu.x() - HINT_GAP - width);
             return new Vector2i(side, Mth.clamp(y + 2, HINT_GAP, Math.max(HINT_GAP, screenHeight - height - HINT_GAP)));
-        }, mouseX, mouseY);
+        }, mouseX, mouseY, true);
         return true;
     }
 

@@ -1,19 +1,24 @@
 package me.guivnf.mods.windowedguis.compat.trashslot;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.Slot;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 public final class TrashSlotCompat
@@ -27,7 +32,6 @@ public final class TrashSlotCompat
     private static Field handlerIgnoreMouseUp;
     private static Method onMouseClick;
     private static Method runKeyBindings;
-    private static Constructor<?> clickEvent;
     private static Method deletionProvider;
     private static Slot trashSlot;
 
@@ -37,7 +41,6 @@ public final class TrashSlotCompat
     private static Method drawBackground;
     private static Method getRectangle;
 
-    private static Object noSettings;
     private static Object settings;
     private static Method isEnabled;
     private static Method isLocked;
@@ -45,8 +48,12 @@ public final class TrashSlotCompat
     private static Method setLocked;
     private static Field slotX;
     private static Field slotY;
-    private static Field anchorX;
-    private static Field anchorY;
+    private static Field settingsSnap;
+    private static Object anySnap;
+    private static Constructor<?> newSnap;
+    private static Class<?> visuals;
+    private static Class<?> layoutType;
+    private static Object shownSnap;
     private static final boolean PRESENT = resolve();
 
     private static boolean resolve()
@@ -54,9 +61,10 @@ public final class TrashSlotCompat
         try
         {
             resolveSettings(Class.forName(PACKAGE + "client.ContainerSettings"));
+            resolveLayout();
             resolveComponent(Class.forName(PACKAGE + "client.gui.TrashSlotComponent"));
             resolveHandler(Class.forName(PACKAGE + "client.TrashSlotGuiHandler"));
-            deletionProvider = Class.forName(PACKAGE + "config.TrashSlotConfig").getMethod("getDeletionProvider");
+            deletionProvider = Class.forName(PACKAGE + "TrashSlotConfig").getMethod("getDeletionProvider");
             return true;
         }
         catch (ClassNotFoundException e)
@@ -72,16 +80,23 @@ public final class TrashSlotCompat
 
     private static void resolveSettings(Class<?> type) throws ReflectiveOperationException
     {
-        noSettings = field(type, "NONE").get(null);
-        settings = type.getConstructor(int.class, int.class, float.class, float.class, boolean.class).newInstance(0, 0, 0f, 0f, true);
+        settings = type.getConstructors()[0].newInstance(null, 0, 0, true, false);
+        anySnap = Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "trash_slot");
+        settingsSnap = field(type, "snap");
+        settingsSnap.set(settings, anySnap);
         isEnabled = type.getMethod("isEnabled");
         isLocked = type.getMethod("isLocked");
         setEnabled = type.getMethod("setEnabled", boolean.class);
         setLocked = type.getMethod("setLocked", boolean.class);
         slotX = field(type, "slotX");
         slotY = field(type, "slotY");
-        anchorX = field(type, "anchorX");
-        anchorY = field(type, "anchorY");
+    }
+
+    private static void resolveLayout() throws ReflectiveOperationException
+    {
+        layoutType = Class.forName(PACKAGE + "api.layout.TrashContainerLayout");
+        visuals = Class.forName(PACKAGE + "api.layout.SlotVisual");
+        newSnap = Class.forName(PACKAGE + "api.layout.Snap").getConstructors()[0];
     }
 
     private static void resolveComponent(Class<?> type) throws ReflectiveOperationException
@@ -89,7 +104,7 @@ public final class TrashSlotCompat
         newComponent = type.getConstructors()[0];
         componentLayout = field(type, "layout");
         componentSettings = field(type, "settings");
-        drawBackground = type.getMethod("drawBackground", GuiGraphics.class);
+        drawBackground = type.getMethod("drawBackground", GuiGraphicsExtractor.class);
         getRectangle = type.getMethod("getRectangle");
     }
 
@@ -103,8 +118,7 @@ public final class TrashSlotCompat
         trashSlot = (Slot) field(type, "trashSlot").get(null);
         onMouseClick = Arrays.stream(type.getDeclaredMethods()).filter(method -> method.getName().equals("onMouseClick")).findFirst().orElseThrow();
         onMouseClick.setAccessible(true);
-        clickEvent = onMouseClick.getParameterTypes()[0].getConstructor(Screen.class, double.class, double.class, int.class);
-        runKeyBindings = type.getDeclaredMethod("runKeyBindings", Screen.class, InputConstants.Type.class, int.class, int.class, int.class);
+        runKeyBindings = type.getDeclaredMethod("runKeyBindings", Screen.class, InputWithModifiers.class);
         runKeyBindings.setAccessible(true);
     }
 
@@ -179,24 +193,29 @@ public final class TrashSlotCompat
         attempt(null, () -> setLocked.invoke(settings, value));
     }
 
-    static int[] position(Object settings, int frameWidth, int frameHeight)
+    static int[] position(Object settings)
     {
-        return attempt(new int[2], () -> new int[]{
-            slotX.getInt(settings) + (int) (frameWidth * anchorX.getFloat(settings)),
-            slotY.getInt(settings) + (int) (frameHeight * anchorY.getFloat(settings))});
+        return attempt(new int[2], () -> new int[]{slotX.getInt(settings), slotY.getInt(settings)});
     }
 
-    static void place(int x, int y)
+    static void place(int x, int y, String visual)
     {
         attempt(null, () ->
         {
             slotX.setInt(settings, x);
             slotY.setInt(settings, y);
+            shownSnap = newSnap.newInstance(Optional.empty(), Optional.empty(), visuals.getField(visual).get(null));
             return null;
         });
     }
 
-    static void drawBackground(Object component, GuiGraphics gg)
+    private static Object layoutLike(Object layout)
+    {
+        return Proxy.newProxyInstance(layoutType.getClassLoader(), new Class<?>[]{layoutType},
+            (proxy, method, args) -> method.getName().equals("getSnap") ? Optional.ofNullable(shownSnap) : method.invoke(layout, args));
+    }
+
+    static void drawBackground(Object component, GuiGraphicsExtractor gg)
     {
         attempt(null, () -> drawBackground.invoke(component, gg));
     }
@@ -213,11 +232,11 @@ public final class TrashSlotCompat
         {
             Object created = handlerComponent.get(null);
             handlerComponent.set(null, null);
-            handlerSettings.set(null, noSettings);
+            handlerSettings.set(null, null);
             if (!(screen instanceof InventoryScreen)) handlerHint.set(null, null);
             if (created == null) return null;
             Object ownSettings = componentSettings.get(created);
-            Object component = newComponent.newInstance(screen, componentLayout.get(created), settings, trashSlot);
+            Object component = newComponent.newInstance(screen, layoutLike(componentLayout.get(created)), settings, trashSlot);
             return new TrashSlotView(screen, component, ownSettings);
         });
     }
@@ -239,7 +258,7 @@ public final class TrashSlotCompat
             attempt(null, () ->
             {
                 handlerComponent.set(null, null);
-                handlerSettings.set(null, noSettings);
+                handlerSettings.set(null, null);
                 return null;
             });
         }
@@ -249,16 +268,21 @@ public final class TrashSlotCompat
     {
         return attempt(false, () ->
         {
-            onMouseClick.invoke(null, clickEvent.newInstance(screen, mx, my, button));
+            onMouseClick.invoke(null, screen, mouseButton(mx, my, button));
             handlerMouseDown.setBoolean(null, false);
             handlerIgnoreMouseUp.setBoolean(null, false);
             return true;
         });
     }
 
-    static boolean useKey(Screen screen, InputConstants.Type type, int key)
+    static boolean useMouseKey(Screen screen, int button)
     {
-        return attempt(false, () -> (boolean) runKeyBindings.invoke(null, screen, type, key, 0, 0));
+        return attempt(false, () -> (boolean) runKeyBindings.invoke(null, screen, mouseButton(0, 0, button)));
+    }
+
+    private static MouseButtonEvent mouseButton(double mx, double my, int button)
+    {
+        return new MouseButtonEvent(mx, my, new MouseButtonInfo(button, 0));
     }
 
     public static void withoutHint(Runnable action)

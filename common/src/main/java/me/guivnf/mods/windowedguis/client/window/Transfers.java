@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.ResultContainer;
@@ -37,14 +37,14 @@ final class Transfers
         return null;
     }
 
-    static void click(AbstractContainerMenu menu, Slot slot, int button, ClickType type)
+    static void click(AbstractContainerMenu menu, Slot slot, int button, ContainerInput type)
     {
         Minecraft mc = Minecraft.getInstance();
         WindowManager.activate(menu);
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, button, type, mc.player);
+        mc.gameMode.handleContainerInput(menu.containerId, slot.index, button, type, mc.player);
     }
 
-    static void click(AbstractContainerMenu menu, Slot slot, ClickType type)
+    static void click(AbstractContainerMenu menu, Slot slot, ContainerInput type)
     {
         click(menu, slot, LEFT, type);
     }
@@ -89,12 +89,12 @@ final class Transfers
         run(player ->
         {
             List<AbstractContainerMenu> storages = storages();
-            for (int i = Inventory.getSelectionSize(); i < player.getInventory().items.size(); i++)
+            for (int i = Inventory.getSelectionSize(); i < player.getInventory().getNonEquipmentItems().size(); i++)
             {
                 for (AbstractContainerMenu menu : storages)
                 {
                     Slot slot = inventorySlot(menu, i);
-                    if (slot != null && slot.hasItem() && slot.mayPickup(player) && wants(menu, slot.getItem())) click(menu, slot, ClickType.QUICK_MOVE);
+                    if (slot != null && slot.hasItem() && slot.mayPickup(player) && wants(menu, slot.getItem())) click(menu, slot, ContainerInput.QUICK_MOVE);
                 }
             }
         });
@@ -123,9 +123,9 @@ final class Transfers
             ItemStack stack = slot.getItem();
             if (stack.getCount() >= slot.getMaxStackSize(stack)) return;
             if (!source.mayPickup(player) || !holdsSame(source, stack)) continue;
-            click(menu, source, ClickType.PICKUP);
-            click(menu, slot, ClickType.PICKUP);
-            if (!menu.getCarried().isEmpty()) click(menu, source, ClickType.PICKUP);
+            click(menu, source, ContainerInput.PICKUP);
+            click(menu, slot, ContainerInput.PICKUP);
+            if (!menu.getCarried().isEmpty()) click(menu, source, ContainerInput.PICKUP);
             if (!menu.getCarried().isEmpty()) return;
         }
     }
@@ -177,7 +177,7 @@ final class Transfers
     private static List<Slot> inventorySlots(LocalPlayer player, AbstractContainerMenu menu)
     {
         List<Slot> slots = new ArrayList<>();
-        for (int i = 0; i < player.getInventory().items.size(); i++)
+        for (int i = 0; i < player.getInventory().getNonEquipmentItems().size(); i++)
         {
             Slot slot = inventorySlot(menu, i);
             if (slot != null) slots.add(slot);
@@ -192,9 +192,9 @@ final class Transfers
         {
             Slot stop = slots.get(i);
             if (stop.hasItem()) continue;
-            click(menu, stop, button, ClickType.PICKUP);
-            click(menu, stop, ClickType.QUICK_MOVE);
-            for (int tries = 0; tries < 2 && stop.hasItem(); tries++) click(menu, stop, ClickType.PICKUP);
+            click(menu, stop, button, ContainerInput.PICKUP);
+            click(menu, stop, ContainerInput.QUICK_MOVE);
+            for (int tries = 0; tries < 2 && stop.hasItem(); tries++) click(menu, stop, ContainerInput.PICKUP);
             return true;
         }
         return false;
@@ -209,7 +209,7 @@ final class Transfers
                 ItemStack held = menu.getCarried();
                 if (held.isEmpty()) return;
                 if (slot.hasItem() == empty || !hasRoom(slot, held)) continue;
-                click(menu, slot, button, ClickType.PICKUP);
+                click(menu, slot, button, ContainerInput.PICKUP);
                 if (button == RIGHT) return;
             }
         }

@@ -1,7 +1,7 @@
 package me.guivnf.mods.windowedguis.client.window;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -60,13 +60,13 @@ final class RenamePopup extends TextPopup
     }
 
     @Override
-    void renderExtras(GuiGraphics gg, Area area, int mouseX, int mouseY)
+    void renderExtras(GuiGraphicsExtractor gg, Area area, int mouseX, int mouseY)
     {
         Area icon = iconArea(area);
         boolean hovered = icon.contains(mouseX, mouseY);
         Sprite.TASKBAR_ENTRY.draw(gg, icon, hovered ? 1 : 0);
         tab.renderIcon(gg, icon.x() + 1, icon.y() + 1, ICON_SIZE - 2);
-        if (hovered) gg.renderTooltip(Minecraft.getInstance().font, Component.translatable("windowedguis.rename.icon"),
+        if (hovered) gg.setTooltipForNextFrame(Minecraft.getInstance().font, Component.translatable("windowedguis.rename.icon"),
             area.x() - TOOLTIP_OFFSET + PADDING, area.bottom() + TOOLTIP_OFFSET + PADDING);
     }
 

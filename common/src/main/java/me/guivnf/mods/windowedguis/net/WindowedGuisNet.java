@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -19,25 +19,25 @@ import java.util.function.Consumer;
 
 public final class WindowedGuisNet
 {
-    public static final ResourceLocation SET_CARRIED = id("set_carried");
-    public static final ResourceLocation SET_FOCUS = id("set_focus");
-    public static final ResourceLocation CLOSE_WINDOW = id("close_window");
-    public static final ResourceLocation HIDE_WINDOWS = id("hide_windows");
+    public static final Identifier SET_CARRIED = id("set_carried");
+    public static final Identifier SET_FOCUS = id("set_focus");
+    public static final Identifier CLOSE_WINDOW = id("close_window");
+    public static final Identifier HIDE_WINDOWS = id("hide_windows");
 
-    public static final ResourceLocation INTERACTION = id("interaction");
+    public static final Identifier INTERACTION = id("interaction");
 
-    public static final ResourceLocation MENU_CONTEXT = id("menu_context");
-    public static final ResourceLocation MENU_ORIGIN = id("menu_origin");
+    public static final Identifier MENU_CONTEXT = id("menu_context");
+    public static final Identifier MENU_ORIGIN = id("menu_origin");
 
-    public static final ResourceLocation VERSION = id("version");
-    public static final ResourceLocation SERVER_VERSION = id("server_version");
+    public static final Identifier VERSION = id("version");
+    public static final Identifier SERVER_VERSION = id("server_version");
     static final int PROTOCOL = 1;
 
     private WindowedGuisNet() {}
 
-    private static ResourceLocation id(String path)
+    private static Identifier id(String path)
     {
-        return ResourceLocation.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, path);
+        return Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, path);
     }
 
     public static void register()
@@ -148,7 +148,7 @@ public final class WindowedGuisNet
     private static void onServer(NetworkManager.PacketContext context, Consumer<ServerPlayer> action)
     {
         if (!(context.getPlayer() instanceof ServerPlayer player)) return;
-        inOrder(player.server.isSameThread(), context, () -> action.accept(player));
+        inOrder(player.level().getServer().isSameThread(), context, () -> action.accept(player));
     }
 
     private static void onClient(NetworkManager.PacketContext context, Runnable action)
@@ -180,7 +180,7 @@ public final class WindowedGuisNet
         return true;
     }
 
-    private static void send(ResourceLocation channel, Consumer<RegistryFriendlyByteBuf> writer)
+    private static void send(Identifier channel, Consumer<RegistryFriendlyByteBuf> writer)
     {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null || !NetworkManager.canServerReceive(channel)) return;

@@ -42,7 +42,7 @@ final class SavedKey
     private static String dimension()
     {
         Minecraft mc = Minecraft.getInstance();
-        return mc.level == null ? "" : mc.level.dimension().location().toString();
+        return mc.level == null ? "" : mc.level.dimension().identifier().toString();
     }
 
     private static String place()

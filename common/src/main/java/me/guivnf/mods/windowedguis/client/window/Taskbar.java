@@ -2,10 +2,10 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import me.guivnf.mods.windowedguis.config.TaskbarSide;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -33,7 +33,6 @@ public final class Taskbar
     private static final int REVEAL_DEPTH = 3;
     private static final long HIDE_DELAY_MS = 350;
     private static final float SLIDE_MS = 120f;
-    private static final float ABOVE_ICONS = 250f;
 
     private enum Tool
     {
@@ -248,13 +247,13 @@ public final class Taskbar
         openType = null;
     }
 
-    static void renderBackground(GuiGraphics gg)
+    static void renderBackground(GuiGraphicsExtractor gg)
     {
         if (!isShown()) return;
         Sprite.TASKBAR.draw(gg, place(-OFF_SCREEN, -OFF_SCREEN, length() + 2 * OFF_SCREEN, size() + OFF_SCREEN));
     }
 
-    public static void render(GuiGraphics gg, int mouseX, int mouseY, Window focused)
+    public static void render(GuiGraphicsExtractor gg, int mouseX, int mouseY, Window focused)
     {
         groups = WindowedGuisConfig.hideTaskbar ? List.of() : TaskbarGroup.current();
         if (WindowedGuisConfig.hideTaskbar) return;
@@ -302,7 +301,7 @@ public final class Taskbar
         else if (open == null || !TaskbarList.reach(open).contains(mouseX, mouseY)) openType = null;
     }
 
-    private static void renderTool(GuiGraphics gg, Tool tool, int mouseX, int mouseY)
+    private static void renderTool(GuiGraphicsExtractor gg, Tool tool, int mouseX, int mouseY)
     {
         Area area = toolArea(tool);
         boolean lit = area.contains(mouseX, mouseY) || tool == Tool.SEARCH && WindowManager.isSearching();
@@ -310,7 +309,7 @@ public final class Taskbar
         tool.icon.draw(gg, area.x() + 1, area.y() + 1, area.width() - 2, area.height() - 2, 0, 0, Sprite.NO_TINT);
     }
 
-    private static void renderArrow(GuiGraphics gg, boolean forward, boolean enabled, int mouseX, int mouseY)
+    private static void renderArrow(GuiGraphicsExtractor gg, boolean forward, boolean enabled, int mouseX, int mouseY)
     {
         Area area = arrowArea(forward);
         Sprite.BUTTON.draw(gg, area, !enabled ? 0 : area.contains(mouseX, mouseY) ? 2 : 1);
@@ -319,7 +318,7 @@ public final class Taskbar
             area.y() + (area.height() - Sprite.ARROWS.height) / 2, column, enabled ? 0 : 1);
     }
 
-    private static void renderEntry(GuiGraphics gg, TaskbarGroup group, Window focused, int mouseX, int mouseY)
+    private static void renderEntry(GuiGraphicsExtractor gg, TaskbarGroup group, Window focused, int mouseX, int mouseY)
     {
         Area area = group.area;
         boolean hovered = area.contains(mouseX, mouseY);
@@ -327,8 +326,7 @@ public final class Taskbar
         Sprite.TASKBAR_ENTRY.draw(gg, area.x(), area.y(), area.width(), area.height(), 0, state, group.tint());
         group.windows.get(0).renderTaskbarIcon(gg, area.x() + 1, area.y() + 1, area.width() - 2);
 
-        gg.pose().pushPose();
-        gg.pose().translate(0f, 0f, ABOVE_ICONS);
+        gg.pose().pushMatrix();
         boolean closable = hovered && !Transfers.isHolding() && group.windows.size() == 1;
         ContainerStatus status = group.status();
         int badge = Math.round(Sprite.BADGES.width * Math.max(1f, textScale()));
@@ -352,24 +350,24 @@ public final class Taskbar
             if (filled > 0) Sprite.PROGRESS.draw(gg, new Area(area.x() + 1, bottom, filled, thickness), 1);
         }
         if (group.windows.size() > 1) renderCount(gg, group.windows.size(), area.right(), bottom + 1);
-        gg.pose().popPose();
+        gg.pose().popMatrix();
     }
 
-    private static void renderBadge(GuiGraphics gg, int x, int y, int size, int column)
+    private static void renderBadge(GuiGraphicsExtractor gg, int x, int y, int size, int column)
     {
         Sprite.BADGES.draw(gg, x, y, size, size, column, 0, Sprite.NO_TINT);
     }
 
-    private static void renderCount(GuiGraphics gg, int count, int right, int bottom)
+    private static void renderCount(GuiGraphicsExtractor gg, int count, int right, int bottom)
     {
         Font font = Minecraft.getInstance().font;
         String text = Integer.toString(count);
         float scale = textScale();
-        gg.pose().pushPose();
-        gg.pose().translate(right - font.width(text) * scale, bottom - (font.lineHeight - 1) * scale, 0f);
-        gg.pose().scale(scale, scale, 1f);
-        gg.drawString(font, text, 0, 0, GuiColors.COUNT.argb(), true);
-        gg.pose().popPose();
+        gg.pose().pushMatrix();
+        gg.pose().translate(right - font.width(text) * scale, bottom - (font.lineHeight - 1) * scale);
+        gg.pose().scale(scale, scale);
+        gg.text(font, text, 0, 0, GuiColors.COUNT.argb(), true);
+        gg.pose().popMatrix();
     }
 
     private static Area closeArea(Area entry)
@@ -377,7 +375,7 @@ public final class Taskbar
         return new Area(entry.right() - buttonSize(), entry.y(), buttonSize(), buttonSize());
     }
 
-    private static void renderGrip(GuiGraphics gg, Area area, boolean lit)
+    private static void renderGrip(GuiGraphicsExtractor gg, Area area, boolean lit)
     {
         int middleX = area.x() + (area.width() - Sprite.GRIP.width) / 2;
         int middleY = area.y() + (area.height() - Sprite.GRIP.height) / 2;
@@ -388,14 +386,14 @@ public final class Taskbar
         }
     }
 
-    private static void renderHandle(GuiGraphics gg, int mouseX, int mouseY)
+    private static void renderHandle(GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         boolean lit = resizing || handleArea().contains(mouseX, mouseY);
         Sprite.HANDLE.draw(gg, handleArea(), lit ? 1 : 0);
         renderGrip(gg, placeFixed((length() - HANDLE_LENGTH) / 2, 0, HANDLE_LENGTH, HANDLE_DEPTH - 2), lit);
     }
 
-    static void renderTooltip(GuiGraphics gg, int mouseX, int mouseY)
+    static void renderTooltip(GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         if (!isShown() || resizing) return;
         Tool tool = toolAt(mouseX, mouseY);
@@ -409,13 +407,13 @@ public final class Taskbar
         }
     }
 
-    private static void renderTooltip(GuiGraphics gg, Component text, Area anchor)
+    private static void renderTooltip(GuiGraphicsExtractor gg, Component text, Area anchor)
     {
-        gg.renderTooltip(Minecraft.getInstance().font, List.of(text.getVisualOrderText()), (screenWidth, screenHeight, x, y, width, height) ->
+        gg.setTooltipForNextFrame(Minecraft.getInstance().font, List.of(text.getVisualOrderText()), (screenWidth, screenHeight, x, y, width, height) ->
         {
             Area box = beside(anchor, width + 2 * TOOLTIP_BORDER, height + 2 * TOOLTIP_BORDER, 1);
             return new Vector2i(box.x() + TOOLTIP_BORDER, box.y() + TOOLTIP_BORDER);
-        }, anchor.x(), anchor.y());
+        }, anchor.x(), anchor.y(), true);
     }
 
     public static boolean mouseClicked(double mx, double my, int button)

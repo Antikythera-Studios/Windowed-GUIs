@@ -4,6 +4,7 @@ import me.guivnf.mods.windowedguis.server.MenuSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ContainerUser;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
@@ -21,13 +22,13 @@ import java.util.List;
 @Mixin(ContainerOpenersCounter.class)
 public abstract class ContainerOpenersCounterMixin
 {
-    @Shadow protected abstract boolean isOwnContainer(Player player);
+    @Shadow public abstract boolean isOwnContainer(Player player);
 
-    @Inject(method = "getPlayersWithContainerOpen", at = @At("RETURN"), cancellable = true)
-    private void windowedguis$addWindowViewers(Level level, BlockPos pos, CallbackInfoReturnable<List<Player>> cir)
+    @Inject(method = "getEntitiesWithContainerOpen", at = @At("RETURN"), cancellable = true)
+    private void windowedguis$addWindowViewers(Level level, BlockPos pos, CallbackInfoReturnable<List<ContainerUser>> cir)
     {
         if (!(level instanceof ServerLevel serverLevel)) return;
-        List<Player> viewers = new ArrayList<>(cir.getReturnValue());
+        List<ContainerUser> viewers = new ArrayList<>(cir.getReturnValue());
         for (ServerPlayer player : serverLevel.players())
         {
             if (!viewers.contains(player) && windowedguis$isViewing(player)) viewers.add(player);

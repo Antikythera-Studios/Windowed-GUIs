@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,7 +83,7 @@ final class WindowSnap
         guides = List.of();
     }
 
-    static void render(GuiGraphics gg)
+    static void render(GuiGraphicsExtractor gg)
     {
         for (Area guide : guides) Sprite.GUIDE.draw(gg, guide);
     }

@@ -1,17 +1,18 @@
 package me.guivnf.mods.windowedguis.client.window;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.compat.McCompat;
 import me.guivnf.mods.windowedguis.config.PreviewSnapshot;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -79,9 +80,12 @@ public class ScreenBlacklistScreen extends Screen
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button)
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick)
     {
-        if (super.mouseClicked(mx, my, button)) return true;
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
+        if (super.mouseClicked(event, doubleClick)) return true;
         if (button != 0) return false;
         int listTop = LIST_TOP;
         int listBot = height - LIST_BOT_PAD;
@@ -131,11 +135,10 @@ public class ScreenBlacklistScreen extends Screen
     }
 
     @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    public void extractRenderState(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partial)
     {
-        renderBackground(gg, mouseX, mouseY, partial);
-        gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
-        gg.drawCenteredString( font,
+        gg.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
+        gg.centeredText(font,
             Component.translatable("windowedguis.blacklist.known", rows.size()),
             width / 2, 24, 0xFFAAAAAA);
 
@@ -155,7 +158,7 @@ public class ScreenBlacklistScreen extends Screen
             Sprite.SCROLLBAR.draw(gg, new Area(barX, thumbY, SCROLLBAR_W, thumbH), 1);
         }
 
-        super.render(gg, mouseX, mouseY, partial);
+        super.extractRenderState(gg, mouseX, mouseY, partial);
 
         if (mouseY >= listTop && mouseY < listBot)
         {
@@ -163,12 +166,12 @@ public class ScreenBlacklistScreen extends Screen
             if (idx >= 0 && idx < rows.size())
             {
                 Row r = rows.get(idx);
-                gg.renderTooltip(this.font, Component.literal(r.entry.fqcn), mouseX, mouseY);
+                gg.setTooltipForNextFrame(font, Component.literal(r.entry.fqcn), mouseX, mouseY);
             }
         }
     }
 
-    private void renderRowsClipped(GuiGraphics gg, int mouseX, int mouseY, int listTop, int listBot)
+    private void renderRowsClipped(GuiGraphicsExtractor gg, int mouseX, int mouseY, int listTop, int listBot)
     {
         gg.enableScissor(0, listTop, width, listBot);
         for (int i = 0; i < rows.size(); i++)
@@ -181,7 +184,7 @@ public class ScreenBlacklistScreen extends Screen
         gg.disableScissor();
     }
 
-    private void renderRow(GuiGraphics gg, Row r, int rowY, int mouseX, int mouseY)
+    private void renderRow(GuiGraphicsExtractor gg, Row r, int rowY, int mouseX, int mouseY)
     {
         Sprite.BLACKLIST_ROW.draw(gg, new Area(0, rowY, width, ROW_H), r.entry.blacklisted ? 1 : 0);
 
@@ -190,15 +193,15 @@ public class ScreenBlacklistScreen extends Screen
         renderThumb(gg, r, tx, ty);
 
         int textX = tx + THUMB_W + 10;
-        gg.drawString(font, r.entry.label, textX, rowY + 18, 0xFFFFFFFF, false);
-        gg.drawString(font, shortPkg(r.entry.fqcn), textX, rowY + 32, 0xFFAAAAAA, false);
+        gg.text(font, r.entry.label, textX, rowY + 18, 0xFFFFFFFF, false);
+        gg.text(font, shortPkg(r.entry.fqcn), textX, rowY + 32, 0xFFAAAAAA, false);
         if (r.entry.blacklisted)
         {
-            gg.drawString(font, text("off"), textX, rowY + 48, 0xFFFF8080, false);
+            gg.text(font, text("off"), textX, rowY + 48, 0xFFFF8080, false);
         }
         else
         {
-            gg.drawString(font, text("on"), textX, rowY + 48, 0xFF80FF80, false);
+            gg.text(font, text("on"), textX, rowY + 48, 0xFF80FF80, false);
         }
 
         int cx = checkboxX();
@@ -206,7 +209,7 @@ public class ScreenBlacklistScreen extends Screen
         boolean cbHover = mouseX >= cx && mouseX < cx + checkboxSize()
                        && mouseY >= cy && mouseY < cy + checkboxSize();
         Sprite.CHECKBOX.draw(gg, cx, cy, r.entry.blacklisted ? 1 : 0, cbHover ? 1 : 0);
-        gg.drawString(font, text("block"), cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
+        gg.text(font, text("block"), cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
 
         if (r.hasThumb())
         {
@@ -217,23 +220,23 @@ public class ScreenBlacklistScreen extends Screen
             Sprite.BUTTON.draw(gg, new Area(bx, by, recaptureBtnW(), recaptureBtnH()), bHover ? 2 : 1);
             Component label = text("recapture");
             int lw = font.width(label);
-            gg.drawString(font, label, bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2, 0xFFFFFFFF, false);
+            gg.text(font, label, bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2, 0xFFFFFFFF, false);
         }
     }
 
-    private void renderThumb(GuiGraphics gg, Row r, int x, int y)
+    private void renderThumb(GuiGraphicsExtractor gg, Row r, int x, int y)
     {
         Sprite.TEXT_FIELD.draw(gg, new Area(x - 1, y - 1, THUMB_W + 2, THUMB_H + 2));
 
-        ResourceLocation tex = r.getOrLoadThumb();
+        Identifier tex = r.getOrLoadThumb();
         if (tex == null)
         {
             Component s = text("no_preview");
             int sw = font.width(s);
-            gg.drawString(font, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888, false);
+            gg.text(font, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888, false);
             Component s2 = text("open_once");
             int s2w = font.width(s2);
-            gg.drawString(font, s2, x + (THUMB_W - s2w) / 2, y + (THUMB_H - 8) / 2 + 12, 0xFF555555, false);
+            gg.text(font, s2, x + (THUMB_W - s2w) / 2, y + (THUMB_H - 8) / 2 + 12, 0xFF555555, false);
             return;
         }
 
@@ -246,9 +249,7 @@ public class ScreenBlacklistScreen extends Screen
         int dh = Math.max(1, Math.round(ih * s));
         int dx = x + (THUMB_W - dw) / 2;
         int dy = y + (THUMB_H - dh) / 2;
-        RenderSystem.enableBlend();
-        gg.blit(tex, dx, dy, 0, 0, dw, dh, dw, dh);
-        RenderSystem.disableBlend();
+        gg.blit(RenderPipelines.GUI_TEXTURED, tex, dx, dy, 0, 0, dw, dh, dw, dh);
     }
 
     private static String shortPkg(String fqcn)
@@ -272,7 +273,7 @@ public class ScreenBlacklistScreen extends Screen
         return Component.translatable("windowedguis.blacklist." + name);
     }
 
-    private static final Map<String, ResourceLocation> ROW_THUMBS = new HashMap<>();
+    private static final Map<String, Identifier> ROW_THUMBS = new HashMap<>();
     private static final Map<String, int[]> ROW_THUMB_DIMS = new HashMap<>();
 
     private final class Row
@@ -306,15 +307,15 @@ public class ScreenBlacklistScreen extends Screen
             {
                 WindowedGuisMod.LOGGER.warn("[WG] could not delete preview {}", p, e);
             }
-            ResourceLocation rl = ROW_THUMBS.remove(entry.fqcn);
+            Identifier rl = ROW_THUMBS.remove(entry.fqcn);
             if (rl != null) minecraft.getTextureManager().release(rl);
             ROW_THUMB_DIMS.remove(entry.fqcn);
             thumbLoadAttempted = false;
         }
 
-        ResourceLocation getOrLoadThumb()
+        Identifier getOrLoadThumb()
         {
-            ResourceLocation cached = ROW_THUMBS.get(entry.fqcn);
+            Identifier cached = ROW_THUMBS.get(entry.fqcn);
             if (cached != null)
             {
                 int[] dims = ROW_THUMB_DIMS.get(entry.fqcn);
@@ -328,9 +329,9 @@ public class ScreenBlacklistScreen extends Screen
             try (InputStream in = Files.newInputStream(p))
             {
                 NativeImage img = NativeImage.read(in);
-                DynamicTexture tex = new DynamicTexture(img);
-                ResourceLocation rl = minecraft.getTextureManager().register(
-                    "windowedguis_preview/" + safeKey(entry.fqcn), tex);
+                Identifier rl = Identifier.fromNamespaceAndPath(WindowedGuisMod.MOD_ID, "preview/" + safeKey(entry.fqcn));
+                DynamicTexture tex = new DynamicTexture(rl::toString, img);
+                minecraft.getTextureManager().register(rl, tex);
                 ROW_THUMBS.put(entry.fqcn, rl);
                 ROW_THUMB_DIMS.put(entry.fqcn, new int[]{img.getWidth(), img.getHeight()});
                 thumbW = img.getWidth();

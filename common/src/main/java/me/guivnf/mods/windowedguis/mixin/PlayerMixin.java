@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Player.class)
 public abstract class PlayerMixin
 {
-    @Inject(method = "remove", at = @At("HEAD"))
+    @Inject(method = "remove", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/InventoryMenu;removed(Lnet/minecraft/world/entity/player/Player;)V"))
     private void windowedguis$closeMenus(Entity.RemovalReason reason, CallbackInfo ci)
     {
         if ((Object) this instanceof ServerPlayer player) MenuSession.of(player).closeAll();

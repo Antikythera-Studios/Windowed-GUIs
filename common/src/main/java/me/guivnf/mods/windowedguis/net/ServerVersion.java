@@ -52,6 +52,6 @@ public final class ServerVersion
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || warned.get() == player.connection) return;
         warned = new WeakReference<>(player.connection);
-        player.displayClientMessage(reason.copy().withStyle(ChatFormatting.YELLOW), false);
+        player.sendSystemMessage(reason.copy().withStyle(ChatFormatting.YELLOW));
     }
 }

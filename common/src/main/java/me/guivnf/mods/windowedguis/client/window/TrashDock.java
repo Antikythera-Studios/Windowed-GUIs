@@ -3,12 +3,10 @@ package me.guivnf.mods.windowedguis.client.window;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
 import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotView;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.util.Mth;
@@ -17,7 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import org.joml.Matrix4fStack;
 
 final class TrashDock
 {
@@ -30,7 +27,6 @@ final class TrashDock
     private static final int MAX_SPOTS = 64;
     private static final int FAR_AWAY = -10000;
     private static final int UNATTACHED = -60;
-    private static final int ABOVE_ITEMS = 232;
 
     enum Side { BOTTOM, TOP, LEFT, RIGHT, LOOSE }
 
@@ -236,7 +232,7 @@ final class TrashDock
         return contains(window, mx, my) && TrashSlotView.isOverSlot(window.frameX(mx), window.frameY(my));
     }
 
-    static void render(Window window, GuiGraphics gg, int mouseX, int mouseY)
+    static void render(Window window, GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         if (host != window) return;
         TrashSlotView view = window.activeTab().trashSlot;
@@ -252,18 +248,16 @@ final class TrashDock
         }), gg);
     }
 
-    private static void renderHeldItem(GuiGraphics gg, Window window, int x, int y)
+    private static void renderHeldItem(GuiGraphicsExtractor gg, Window window, int x, int y)
     {
         ItemStack held = window.getChild().getMenu().getCarried();
         if (held.isEmpty()) return;
-        gg.pose().pushPose();
-        gg.pose().translate(0f, 0f, ABOVE_ITEMS);
-        gg.renderItem(held, x - 8, y - 8);
-        gg.renderItemDecorations(Minecraft.getInstance().font, held, x - 8, y - 8);
-        gg.pose().popPose();
+        gg.nextStratum();
+        gg.item(held, x - 8, y - 8);
+        gg.itemDecorations(Minecraft.getInstance().font, held, x - 8, y - 8);
     }
 
-    static void renderDragged(GuiGraphics gg, int mouseX, int mouseY)
+    static void renderDragged(GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         if (!dragging || host != null) return;
         double x = mouseX - (grabX + UNATTACHED) * dragScale;
@@ -271,33 +265,29 @@ final class TrashDock
         drawAt(x, y, dragScale, () -> dragged.draw(gg, SIZE, UNATTACHED, UNATTACHED, FAR_AWAY, FAR_AWAY), gg);
     }
 
-    private static void drawAt(double x, double y, float scale, Runnable action, GuiGraphics gg)
+    private static void drawAt(double x, double y, float scale, Runnable action, GuiGraphicsExtractor gg)
     {
-        gg.flush();
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.translate((float) x, (float) y, 0.0f);
-        modelView.scale(scale, scale, 1f);
-        RenderSystem.applyModelViewMatrix();
+        gg.nextStratum();
+        gg.pose().pushMatrix();
+        gg.pose().translate((float) x, (float) y);
+        gg.pose().scale(scale, scale);
         try
         {
             action.run();
         }
         finally
         {
-            gg.flush();
-            modelView.popMatrix();
-            RenderSystem.applyModelViewMatrix();
+            gg.pose().popMatrix();
         }
     }
 
-    static boolean renderTooltip(Window window, GuiGraphics gg, int mouseX, int mouseY)
+    static boolean renderTooltip(Window window, GuiGraphicsExtractor gg, int mouseX, int mouseY)
     {
         if (!contains(window, mouseX, mouseY)) return false;
         ItemStack trashed = TrashSlotCompat.slot().getItem();
         if (isOverSlot(window, mouseX, mouseY) && !trashed.isEmpty() && window.getChild().getMenu().getCarried().isEmpty())
         {
-            gg.renderTooltip(Minecraft.getInstance().font, trashed, mouseX, mouseY);
+            gg.setTooltipForNextFrame(Minecraft.getInstance().font, trashed, mouseX, mouseY);
         }
         return true;
     }
@@ -314,7 +304,7 @@ final class TrashDock
             return true;
         }
         TrashSlotView view = window.activeTab().trashSlot;
-        ScreenContext.run(window.activeTab(), () -> view.click(window.naturalH(), window.frameX(mx), window.frameY(my), button));
+        ScreenContext.run(window.activeTab(), () -> view.click(window.frameX(mx), window.frameY(my), button));
         return true;
     }
 
@@ -387,7 +377,7 @@ final class TrashDock
         String key = window.activeTab().savedKey;
         Spot edge = nearestEdge(window, x, y, key);
         double distance = Math.hypot(edge.x() - x, edge.y() - y) * window.scale();
-        if (Screen.hasShiftDown())
+        if (Minecraft.getInstance().hasShiftDown())
         {
             boolean outside = x >= window.naturalW() || x + SIZE <= 0 || y >= window.naturalH() || y + SIZE <= 0;
             if (inside || !outside) return new Landing(window, edge, distance);

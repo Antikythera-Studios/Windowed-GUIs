@@ -1,11 +1,9 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
-import org.lwjgl.opengl.GL11;
 
 final class TaskbarList
 {
@@ -58,17 +56,17 @@ final class TaskbarList
         return index == NONE ? null : group.windows.get(index);
     }
 
-    static void render(GuiGraphics gg, TaskbarGroup group, int mouseX, int mouseY)
+    static void render(GuiGraphicsExtractor gg, TaskbarGroup group, int mouseX, int mouseY)
     {
         Area list = area(group);
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        gg.nextStratum();
         Sprite.PANEL.draw(gg, list);
         int hovered = rowAt(group, mouseX, mouseY);
         for (int i = 0; i < group.windows.size(); i++) renderRow(gg, group.windows.get(i), row(list, i), i == hovered, mouseX, mouseY);
         if (hovered != NONE) renderPreview(gg, group.windows.get(hovered), list, row(list, hovered).y());
     }
 
-    private static void renderRow(GuiGraphics gg, Window window, Area row, boolean hovered, int mouseX, int mouseY)
+    private static void renderRow(GuiGraphicsExtractor gg, Window window, Area row, boolean hovered, int mouseX, int mouseY)
     {
         int tint = window.activeTab().tintColor;
         if (hovered || tint != Sprite.NO_TINT) Sprite.ROW.draw(gg, row.x(), row.y(), row.width(), row.height(), 0, 0, tint);
@@ -82,11 +80,11 @@ final class TaskbarList
         float scale = Taskbar.textScale();
         int textX = row.x() + iconSize + TEXT_GAP;
         String label = fit(font, window.label().getString(), (int) ((close.x() - TEXT_GAP - textX) / scale));
-        gg.pose().pushPose();
-        gg.pose().translate(textX, row.y() + (row.height() - (font.lineHeight - 1) * scale) / 2f, 0f);
-        gg.pose().scale(scale, scale, 1f);
-        gg.drawString(font, label, 0, 0, (window.isMinimized() ? GuiColors.TEXT_DIMMED : GuiColors.TEXT).argb(), false);
-        gg.pose().popPose();
+        gg.pose().pushMatrix();
+        gg.pose().translate(textX, row.y() + (row.height() - (font.lineHeight - 1) * scale) / 2f);
+        gg.pose().scale(scale, scale);
+        gg.text(font, label, 0, 0, (window.isMinimized() ? GuiColors.TEXT_DIMMED : GuiColors.TEXT).argb(), false);
+        gg.pose().popMatrix();
     }
 
     static String fit(Font font, String text, int width)
@@ -95,7 +93,7 @@ final class TaskbarList
         return font.plainSubstrByWidth(text, Math.max(0, width - font.width("..."))) + "...";
     }
 
-    private static void renderPreview(GuiGraphics gg, Window window, Area list, int rowY)
+    private static void renderPreview(GuiGraphicsExtractor gg, Window window, Area list, int rowY)
     {
         float scale = Math.min(1f, Math.min((float) PREVIEW_WIDTH / window.naturalW(), (float) PREVIEW_HEIGHT / window.naturalH()));
         int width = Math.round(window.naturalW() * scale);
@@ -104,7 +102,7 @@ final class TaskbarList
         if (x + width > Taskbar.screenWidth() - 2) x = Math.max(2, list.x() - PREVIEW_GAP - width);
         Area space = Taskbar.workArea();
         int y = Mth.clamp(rowY, space.y() + 1, Math.max(space.y() + 1, space.bottom() - 2 - height));
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        gg.nextStratum();
         window.renderPreview(gg, x, y, scale);
     }
 
