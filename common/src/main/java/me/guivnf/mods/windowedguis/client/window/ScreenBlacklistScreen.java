@@ -1,26 +1,26 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import me.guivnf.mods.windowedguis.compat.McCompat;
-
-import net.minecraft.network.chat.Component;
-
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.compat.McCompat;
 import me.guivnf.mods.windowedguis.config.PreviewSnapshot;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ScreenBlacklistScreen extends Screen
 {
@@ -32,6 +32,7 @@ public class ScreenBlacklistScreen extends Screen
     private static final int THUMB_H      = 72;
     private static final int LIST_TOP     = 36;
     private static final int LIST_BOT_PAD = 40;
+    private static final int SCROLLBAR_W  = 6;
 
     private int scrollY;
     private int maxScrollY;
@@ -39,7 +40,7 @@ public class ScreenBlacklistScreen extends Screen
 
     public ScreenBlacklistScreen(Screen parent)
     {
-        super(Component.literal("Screen Blacklist"));
+        super(text("title"));
         this.parent = parent;
     }
 
@@ -54,7 +55,7 @@ public class ScreenBlacklistScreen extends Screen
 
         addRenderableWidget(McCompat.button(
             width / 2 - 50, height - 26, 100, 20,
-            Component.literal("Done"),
+            CommonComponents.GUI_DONE,
             b -> onClose()));
 
         recomputeScrollLimit();
@@ -101,7 +102,6 @@ public class ScreenBlacklistScreen extends Screen
 
         if (r.hasThumb() && hitRecapture(mx, my, rowY))
         {
-
             r.dropPreview();
             return true;
         }
@@ -136,7 +136,7 @@ public class ScreenBlacklistScreen extends Screen
         renderBackground(gg, mouseX, mouseY, partial);
         gg.drawCenteredString( font, title, width / 2, 12, 0xFFFFFFFF);
         gg.drawCenteredString( font,
-            Component.literal(rows.size() + " known screens - toggle to keep windowing off"),
+            Component.translatable("windowedguis.blacklist.known", rows.size()),
             width / 2, 24, 0xFFAAAAAA);
 
         int listTop = LIST_TOP;
@@ -144,19 +144,15 @@ public class ScreenBlacklistScreen extends Screen
 
         renderRowsClipped(gg, mouseX, mouseY, listTop, listBot);
 
-        gg.fill( 0, listTop - 1, width, listTop, 0xFF202028);
-        gg.fill( 0, listBot, width, listBot + 1, 0xFF202028);
-
         if (maxScrollY > 0)
         {
-            int barX = width - 4;
+            int barX = width - SCROLLBAR_W;
             int trackTop = listTop;
-            int trackBot = listBot;
-            int trackH = trackBot - trackTop;
+            int trackH = listBot - trackTop;
             int thumbH = Math.max(20, trackH * (trackH) / (trackH + maxScrollY));
             int thumbY = trackTop + (trackH - thumbH) * scrollY / maxScrollY;
-            gg.fill( barX, trackTop, barX + 3, trackBot, 0xFF202028);
-            gg.fill( barX, thumbY, barX + 3, thumbY + thumbH, 0xFF808088);
+            Sprite.SCROLLBAR.draw(gg, new Area(barX, trackTop, SCROLLBAR_W, trackH), 0);
+            Sprite.SCROLLBAR.draw(gg, new Area(barX, thumbY, SCROLLBAR_W, thumbH), 1);
         }
 
         super.render(gg, mouseX, mouseY, partial);
@@ -174,6 +170,7 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderRowsClipped(GuiGraphics gg, int mouseX, int mouseY, int listTop, int listBot)
     {
+        gg.enableScissor(0, listTop, width, listBot);
         for (int i = 0; i < rows.size(); i++)
         {
             int rowY = listTop + i * ROW_H - scrollY;
@@ -181,13 +178,12 @@ public class ScreenBlacklistScreen extends Screen
             if (rowY >= listBot) break;
             renderRow(gg, rows.get(i), rowY, mouseX, mouseY);
         }
+        gg.disableScissor();
     }
 
     private void renderRow(GuiGraphics gg, Row r, int rowY, int mouseX, int mouseY)
     {
-
-        int band = (r.entry.blacklisted ? 0x40CC4040 : 0x20FFFFFF);
-        gg.fill( 0, rowY, width, rowY + ROW_H, band);
+        Sprite.BLACKLIST_ROW.draw(gg, new Area(0, rowY, width, ROW_H), r.entry.blacklisted ? 1 : 0);
 
         int tx = ROW_PAD_X;
         int ty = rowY + (ROW_H - THUMB_H) / 2;
@@ -198,28 +194,19 @@ public class ScreenBlacklistScreen extends Screen
         gg.drawString(font, shortPkg(r.entry.fqcn), textX, rowY + 32, 0xFFAAAAAA, false);
         if (r.entry.blacklisted)
         {
-            gg.drawString(font, "windowing off", textX, rowY + 48, 0xFFFF8080, false);
+            gg.drawString(font, text("off"), textX, rowY + 48, 0xFFFF8080, false);
         }
         else
         {
-            gg.drawString(font, "windowed (default)", textX, rowY + 48, 0xFF80FF80, false);
+            gg.drawString(font, text("on"), textX, rowY + 48, 0xFF80FF80, false);
         }
 
         int cx = checkboxX();
         int cy = rowY + (ROW_H - checkboxSize()) / 2;
         boolean cbHover = mouseX >= cx && mouseX < cx + checkboxSize()
                        && mouseY >= cy && mouseY < cy + checkboxSize();
-        gg.fill( cx, cy, cx + checkboxSize(), cy + checkboxSize(),
-            cbHover ? 0xFF505060 : 0xFF303038);
-        gg.fill( cx, cy, cx + checkboxSize(), cy + 1, 0xFF707080);
-        gg.fill( cx, cy + checkboxSize() - 1, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
-        gg.fill( cx, cy, cx + 1, cy + checkboxSize(), 0xFF707080);
-        gg.fill( cx + checkboxSize() - 1, cy, cx + checkboxSize(), cy + checkboxSize(), 0xFF707080);
-        if (r.entry.blacklisted)
-        {
-            gg.fill( cx + 3, cy + 3, cx + checkboxSize() - 3, cy + checkboxSize() - 3, 0xFFFF6060);
-        }
-        gg.drawString(font, "block", cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
+        Sprite.CHECKBOX.draw(gg, cx, cy, r.entry.blacklisted ? 1 : 0, cbHover ? 1 : 0);
+        gg.drawString(font, text("block"), cx + checkboxSize() + 4, cy + 3, 0xFFCCCCCC, false);
 
         if (r.hasThumb())
         {
@@ -227,9 +214,8 @@ public class ScreenBlacklistScreen extends Screen
             int by = rowY + (ROW_H - recaptureBtnH()) / 2 + 22;
             boolean bHover = mouseX >= bx && mouseX < bx + recaptureBtnW()
                           && mouseY >= by && mouseY < by + recaptureBtnH();
-            gg.fill( bx, by, bx + recaptureBtnW(), by + recaptureBtnH(),
-                bHover ? 0xFF505060 : 0xFF303038);
-            String label = "Recapture";
+            Sprite.BUTTON.draw(gg, new Area(bx, by, recaptureBtnW(), recaptureBtnH()), bHover ? 2 : 1);
+            Component label = text("recapture");
             int lw = font.width(label);
             gg.drawString(font, label, bx + (recaptureBtnW() - lw) / 2, by + (recaptureBtnH() - 8) / 2, 0xFFFFFFFF, false);
         }
@@ -237,18 +223,15 @@ public class ScreenBlacklistScreen extends Screen
 
     private void renderThumb(GuiGraphics gg, Row r, int x, int y)
     {
-
-        gg.fill( x - 1, y - 1, x + THUMB_W + 1, y + THUMB_H + 1, 0xFF000000);
-        gg.fill( x, y, x + THUMB_W, y + THUMB_H, 0xFF1A1A22);
+        Sprite.TEXT_FIELD.draw(gg, new Area(x - 1, y - 1, THUMB_W + 2, THUMB_H + 2));
 
         ResourceLocation tex = r.getOrLoadThumb();
         if (tex == null)
         {
-
-            String s = "no preview";
+            Component s = text("no_preview");
             int sw = font.width(s);
             gg.drawString(font, s, x + (THUMB_W - sw) / 2, y + (THUMB_H - 8) / 2, 0xFF888888, false);
-            String s2 = "open it once";
+            Component s2 = text("open_once");
             int s2w = font.width(s2);
             gg.drawString(font, s2, x + (THUMB_W - s2w) / 2, y + (THUMB_H - 8) / 2 + 12, 0xFF555555, false);
             return;
@@ -281,12 +264,16 @@ public class ScreenBlacklistScreen extends Screen
     @Override
     public void onClose()
     {
-        if (minecraft != null) minecraft.setScreen(parent);
-        else if (minecraft != null) minecraft.setScreen(null);
+        minecraft.setScreen(parent);
     }
 
-    private static final java.util.Map<String, ResourceLocation> ROW_THUMBS = new java.util.HashMap<>();
-    private static final java.util.Map<String, int[]> ROW_THUMB_DIMS = new java.util.HashMap<>();
+    private static Component text(String name)
+    {
+        return Component.translatable("windowedguis.blacklist." + name);
+    }
+
+    private static final Map<String, ResourceLocation> ROW_THUMBS = new HashMap<>();
+    private static final Map<String, int[]> ROW_THUMB_DIMS = new HashMap<>();
 
     private final class Row
     {
@@ -311,13 +298,16 @@ public class ScreenBlacklistScreen extends Screen
         void dropPreview()
         {
             Path p = PreviewSnapshot.pathFor(entry.fqcn);
-            try { Files.deleteIfExists(p); } catch (Exception ignored) {}
-            ResourceLocation rl = ROW_THUMBS.remove(entry.fqcn);
-            if (rl != null && minecraft != null)
+            try
             {
-                try { minecraft.getTextureManager().release(rl); }
-                catch (Throwable ignored) {}
+                Files.deleteIfExists(p);
             }
+            catch (IOException e)
+            {
+                WindowedGuisMod.LOGGER.warn("[WG] could not delete preview {}", p, e);
+            }
+            ResourceLocation rl = ROW_THUMBS.remove(entry.fqcn);
+            if (rl != null) minecraft.getTextureManager().release(rl);
             ROW_THUMB_DIMS.remove(entry.fqcn);
             thumbLoadAttempted = false;
         }

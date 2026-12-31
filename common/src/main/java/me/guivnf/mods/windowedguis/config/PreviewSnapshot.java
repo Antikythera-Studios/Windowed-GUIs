@@ -40,14 +40,6 @@ public final class PreviewSnapshot
         capture(fqcn, guiX, guiY, guiW, guiH);
     }
 
-    public static void recapture(Class<?> screenClass,
-                                  int guiX, int guiY,
-                                  int guiW, int guiH)
-    {
-        if (screenClass == null || guiW <= 0 || guiH <= 0) return;
-        capture(screenClass.getName(), guiX, guiY, guiW, guiH);
-    }
-
     private static void capture(String fqcn, int guiX, int guiY, int guiW, int guiH)
     {
         Minecraft mc = Minecraft.getInstance();
@@ -56,7 +48,6 @@ public final class PreviewSnapshot
         NativeImage crop = null;
         try
         {
-
             RenderSystem.assertOnRenderThreadOrInit();
             full = Screenshot.takeScreenshot(mc.getMainRenderTarget());
             double scale = mc.getWindow().getGuiScale();

@@ -1,6 +1,7 @@
 package me.guivnf.mods.windowedguis.fabric;
 
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.client.window.WindowKeys;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -12,6 +13,7 @@ public class WindowedGuisFabricClient
     @Override
     public void onInitializeClient()
     {
+        WindowKeys.register();
         WindowedGuisMod.clientInit();
     }
 }

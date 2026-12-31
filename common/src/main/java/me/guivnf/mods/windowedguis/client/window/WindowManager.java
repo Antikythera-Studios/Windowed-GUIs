@@ -1,36 +1,58 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import me.guivnf.mods.windowedguis.compat.McCompat;
-
+import com.mojang.blaze3d.systems.RenderSystem;
+import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
+import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
+import me.guivnf.mods.windowedguis.net.ServerVersion;
+import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
+import me.guivnf.mods.windowedguis.server.MenuLink;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.server.packs.resources.ReloadableResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class WindowManager
 {
+    private record TabRef(Window window, int index)
+    {
+        Tab tab() { return window.getTabs().get(index); }
+    }
+
     private static DesktopScreen desktop;
+    private static boolean watchingTextures;
+    private static int textureVersion;
+    private static LocalPlayer owner;
+    private static boolean hideSent;
+    private static boolean overDesktop = true;
     private static boolean renderingInWindow;
 
     private static boolean opening;
-    private static final Map<Object, WindowState> SAVED_STATES = new HashMap<>();
     private static final List<Window> HIDDEN = new ArrayList<>();
 
     private static final List<Window> MINIMIZED = new ArrayList<>();
 
     public static List<Window> getMinimized() { return MINIMIZED; }
 
-    public static java.util.List<Window> getAllOpenWindows()
+    public static List<Window> getAllOpenWindows()
     {
-        java.util.List<Window> all = new java.util.ArrayList<>();
+        List<Window> all = new ArrayList<>();
         if (desktop != null) all.addAll(desktop.getWindows());
         all.addAll(MINIMIZED);
         return all;
@@ -61,9 +83,17 @@ public final class WindowManager
         }
     }
 
-    private static Object lastInteractionKey;
-    private static long lastInteractionMs;
-    private static final long INTERACTION_FRESH_MS = 1500L;
+    private static final int MAX_INTERACTIONS = 64;
+    private static final Map<Integer, Object> INTERACTIONS = new LinkedHashMap<>()
+    {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, Object> eldest)
+        {
+            return size() > MAX_INTERACTIONS;
+        }
+    };
+    private static final Map<Integer, Object> MENU_ORIGINS = new HashMap<>();
+    private static int lastInteractionId;
 
     private static Window replaceSource;
     private static long replaceSourceAtMs;
@@ -89,79 +119,25 @@ public final class WindowManager
 
     private WindowManager() {}
 
-    private static final Map<Object, Integer> TAB_COLORS = new HashMap<>();
-
-    public static int getTabColor(Object key)
-    {
-        if (key == null) return 0xFFFFFFFF;
-        Integer v = TAB_COLORS.get(key);
-        return v == null ? 0xFFFFFFFF : v;
-    }
-
-    public static void setTabColor(Object key, int color)
-    {
-        if (key == null) return;
-        if (color == 0xFFFFFFFF) TAB_COLORS.remove(key);
-        else TAB_COLORS.put(key, color);
-        WindowStatePersistence.scheduleSave();
-    }
-
-    static Map<Object, WindowState> rawStates() { return SAVED_STATES; }
-    static Map<Object, Integer> rawTabColors() { return TAB_COLORS; }
-
-    public static final class WindowState
-    {
-        public final int x;
-        public final int y;
-        public final float scale;
-        public final boolean pinned;
-
-        public final int nubOffX;
-        public final int nubOffY;
-
-        public WindowState(int x, int y, float scale, boolean pinned,
-                           int nubOffX, int nubOffY)
-        {
-            this.x = x;
-            this.y = y;
-            this.scale = scale;
-            this.pinned = pinned;
-            this.nubOffX = nubOffX;
-            this.nubOffY = nubOffY;
-        }
-    }
-
     public static boolean isRenderingInWindow() { return renderingInWindow; }
 
-    private static int renderOffsetX;
-    private static int renderOffsetY;
-    private static float renderScale = 1.0f;
+    static void beginRender(double originX, double originY, float scale)
+    {
+        beginRender(originX, originY, scale, null);
+    }
 
-    static void beginRender(int offsetX, int offsetY, float scale)
+    static void beginRender(double originX, double originY, float scale, PixelArea visible)
     {
         renderingInWindow = true;
-        renderOffsetX = offsetX;
-        renderOffsetY = offsetY;
-        renderScale = scale;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        WindowScissor.begin(originX, originY, scale, visible);
     }
 
     static void endRender()
     {
         renderingInWindow = false;
-        renderOffsetX = 0;
-        renderOffsetY = 0;
-        renderScale = 1.0f;
-    }
-
-    public static net.minecraft.client.gui.navigation.ScreenRectangle mapScissorToScreen(
-        net.minecraft.client.gui.navigation.ScreenRectangle rect)
-    {
-        if (rect == null || !renderingInWindow) return rect;
-        int x = renderOffsetX + Math.round(rect.left() * renderScale);
-        int y = renderOffsetY + Math.round(rect.top() * renderScale);
-        int w = Math.max(0, Math.round(rect.width() * renderScale));
-        int h = Math.max(0, Math.round(rect.height() * renderScale));
-        return new net.minecraft.client.gui.navigation.ScreenRectangle(x, y, w, h);
+        WindowScissor.end();
     }
 
     private static boolean finalTooltipPass;
@@ -172,53 +148,28 @@ public final class WindowManager
     private static Window dragSource;
     private static Window dragHoverTarget;
     private static long dragHoverStartMs;
-    private static boolean dragHoverArmed;
     private static final long HOVER_ARM_MS = 400L;
 
     public static boolean isDragSource(Window w) { return w == dragSource; }
-    public static boolean isDragTarget(Window w) { return dragHoverArmed && w == dragHoverTarget; }
+    public static boolean isDragTarget(Window w) { return w == dragHoverTarget && isDragHoverArmed(); }
+
+    private static boolean isDragHoverArmed()
+    {
+        return dragHoverTarget != null && System.currentTimeMillis() - dragHoverStartMs >= HOVER_ARM_MS;
+    }
 
     public static void updateDragHover(Window moving, double mx, double my)
     {
         dragSource = moving;
-        if (desktop == null) { dragHoverTarget = null; dragHoverArmed = false; return; }
-
-        if (moving.isCreativeWindow())
-        {
-            dragHoverTarget = null;
-            dragHoverArmed = false;
-            return;
-        }
-        Window under = null;
-        for (Window w : desktop.getWindows())
-        {
-            if (w == moving) continue;
-            if (w.isCreativeWindow()) continue;
-            if (w.hitWindow(mx, my)) { under = w; break; }
-        }
-        if (under == null)
-        {
-            dragHoverTarget = null;
-            dragHoverArmed = false;
-            return;
-        }
-        if (under != dragHoverTarget)
-        {
-            dragHoverTarget = under;
-            dragHoverStartMs = System.currentTimeMillis();
-            dragHoverArmed = false;
-        }
-        else if (!dragHoverArmed
-                 && System.currentTimeMillis() - dragHoverStartMs >= HOVER_ARM_MS)
-        {
-            dragHoverArmed = true;
-        }
+        Window under = desktop == null || moving.isCreativeWindow() ? null : desktop.dropTargetAt(moving, mx, my);
+        if (under == dragHoverTarget) return;
+        dragHoverTarget = under;
+        dragHoverStartMs = System.currentTimeMillis();
     }
 
     public static void endDragMaybeMerge(Window moving)
     {
-        if (dragHoverArmed && dragHoverTarget != null && dragHoverTarget != moving
-            && !moving.isCreativeWindow() && !dragHoverTarget.isCreativeWindow())
+        if (isDragHoverArmed())
         {
             Window target = dragHoverTarget;
             for (Tab t : new ArrayList<>(moving.getTabs()))
@@ -230,9 +181,13 @@ public final class WindowManager
             if (desktop != null) desktop.removeWindow(moving);
             if (desktop != null) desktop.focusWindow(target);
         }
+        cancelDrag();
+    }
+
+    static void cancelDrag()
+    {
         dragSource = null;
         dragHoverTarget = null;
-        dragHoverArmed = false;
     }
 
     public static Window detachTab(Window from, int idx, int mx, int my)
@@ -247,6 +202,7 @@ public final class WindowManager
             neu.initialize(mc);
             neu.setPosition(mx - 20, my + 8);
             desktop.focusWindow(neu);
+            desktop.setPressedWindow(neu);
         }
         return neu;
     }
@@ -256,65 +212,70 @@ public final class WindowManager
     public static void beginSuppressClose() { suppressLocalPlayerClose = true; }
     public static void endSuppressClose() { suppressLocalPlayerClose = false; }
 
-    public static void captureInteractionPos(BlockPos pos)
+    public static void captureInteraction(Object target)
     {
-        lastInteractionKey = pos.immutable();
-        lastInteractionMs = System.currentTimeMillis();
+        replaceSource = null;
+        INTERACTIONS.put(++lastInteractionId, target);
+        WindowedGuisNet.sendInteraction(lastInteractionId);
     }
 
-    public static void captureInteractionEntity(java.util.UUID uuid)
+    public static void setMenuOrigin(int containerId, int interactionId)
     {
-        if (uuid == null) return;
-        lastInteractionKey = uuid;
-        lastInteractionMs = System.currentTimeMillis();
-    }
-
-    public static void captureInteractionItem(net.minecraft.world.item.Item item)
-    {
-        if (item == null) return;
-        lastInteractionKey = item;
-        lastInteractionMs = System.currentTimeMillis();
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG-cap] item={}",
-            McCompat.itemKey(item));
-    }
-
-    private static boolean isInteractionFresh()
-    {
-        return lastInteractionKey != null
-            && System.currentTimeMillis() - lastInteractionMs < INTERACTION_FRESH_MS;
-    }
-
-    public static Object stateKeyFor(Screen child)
-    {
-        if (isInteractionFresh())
-        {
-            Object key = lastInteractionKey;
-            lastInteractionKey = null;
-            return key;
-        }
-        return child.getClass();
-    }
-
-    public static WindowState getSavedState(Object key)
-    {
-        return SAVED_STATES.get(key);
-    }
-
-    public static void saveState(Object key, int x, int y, float scale, boolean pinned,
-                                  int nubOffX, int nubOffY)
-    {
-        SAVED_STATES.put(key, new WindowState(x, y, scale, pinned, nubOffX, nubOffY));
-        WindowStatePersistence.scheduleSave();
+        Object target = INTERACTIONS.remove(interactionId);
+        if (target == null) MENU_ORIGINS.remove(containerId);
+        else MENU_ORIGINS.put(containerId, target);
     }
 
     public static DesktopScreen getOrCreateDesktop()
     {
         if (desktop == null)
         {
-            desktop = new DesktopScreen();
+            watchTextures();
+            desktop = new DesktopScreen(Minecraft.getInstance().player);
         }
         return desktop;
+    }
+
+    static boolean isSearching()
+    {
+        return desktop != null && desktop.isSearching();
+    }
+
+    static void toggleSearch()
+    {
+        if (desktop != null) desktop.toggleSearch();
+    }
+
+    static void tidy()
+    {
+        if (desktop != null) WindowPlacement.tidy(desktop.getWindows());
+    }
+
+    public static void renderOverSlot(GuiGraphics gg, Slot slot)
+    {
+        if (desktop == null || !renderingInWindow) return;
+        LandingFlash.render(gg, slot);
+        desktop.renderSearchResult(gg, slot);
+    }
+
+    public static boolean refusesShiftClick(AbstractContainerMenu menu)
+    {
+        TabRef ref = findTab(tab -> tab.child.getMenu() == menu);
+        if (ref == null || !ref.window().isGuarded()) return false;
+        ref.window().refuse();
+        return true;
+    }
+
+    private static void watchTextures()
+    {
+        if (watchingTextures || !(Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManager resources)) return;
+        watchingTextures = true;
+        resources.registerReloadListener((ResourceManagerReloadListener) reloaded -> textureVersion++);
+    }
+
+    static int textureVersion()
+    {
+        return textureVersion;
     }
 
     public static DesktopScreen getCurrentDesktopOrNull()
@@ -322,233 +283,59 @@ public final class WindowManager
         return desktop;
     }
 
-    public static boolean interceptOpen(AbstractContainerScreen<?> containerScreen)
+    public static boolean interceptOpen(AbstractContainerScreen<?> screen)
     {
+        ScreenContext.leave();
         Minecraft mc = Minecraft.getInstance();
+        checkOwner(mc);
+        if (mc.player == null || !WindowedGuisNet.isServerSupported()) return false;
 
-        me.guivnf.mods.windowedguis.config.ScreenBlacklist.markSeen(
-            containerScreen.getClass());
-        if (me.guivnf.mods.windowedguis.config.ScreenBlacklist.isBlacklisted(
-                containerScreen.getClass()))
+        AbstractContainerMenu menu = screen.getMenu();
+        MenuLink.link(menu, mc.player.inventoryMenu);
+
+        ScreenBlacklist.markSeen(screen.getClass());
+        if (ScreenBlacklist.isBlacklisted(screen.getClass())) return false;
+
+        Screen chosen = ScreenEventBridge.opening(mc.screen, screen);
+        if (chosen == null) return true;
+        if (chosen != screen)
         {
-            DesktopScreen blD = getCurrentDesktopOrNull();
-            if (blD != null)
-            {
-                for (Window w : new ArrayList<>(blD.getWindows()))
-                {
-                    HIDDEN.add(w);
-                }
-                blD.detachWindows();
-                onDesktopRemoved(blD);
-            }
-            return false;
+            mc.setScreen(chosen);
+            return true;
         }
+
+        boolean creative = mc.player.getAbilities().instabuild;
+        if (screen instanceof InventoryScreen && creative)
+        {
+            dropTabsOfClass(InventoryScreen.class);
+            mc.setScreen(new CreativeModeInventoryScreen(mc.player,
+                mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get()));
+            return true;
+        }
+        if (screen instanceof CreativeModeInventoryScreen && !creative)
+        {
+            dropTabsOfClass(CreativeModeInventoryScreen.class);
+            mc.setScreen(new InventoryScreen(mc.player));
+            return true;
+        }
+        if (screen instanceof CreativeModeInventoryScreen) dropTabsOfClass(InventoryScreen.class);
+        else if (screen instanceof InventoryScreen) dropTabsOfClass(CreativeModeInventoryScreen.class);
 
         DesktopScreen d = getOrCreateDesktop();
-        AbstractContainerMenu menu = containerScreen.getMenu();
-        int slotCount = (menu == null || menu.slots == null) ? -1 : menu.slots.size();
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG] interceptOpen {} menu={} id={} slots={} (hidden={}, existing-windows={})",
-            containerScreen.getClass().getSimpleName(),
-            menu == null ? "null" : menu.getClass().getSimpleName(),
-            menu == null ? -1 : menu.containerId,
-            slotCount,
-            HIDDEN.size(), d.getWindows().size());
-
-        if (menu != null && menu.slots != null)
-        {
-            StringBuilder sb = new StringBuilder();
-            int n = Math.min(menu.slots.size(), 10);
-            for (int i = 0; i < n; i++)
-            {
-                net.minecraft.world.item.ItemStack s = menu.slots.get(i).getItem();
-                sb.append(i).append(':');
-                if (s.isEmpty()) sb.append("EMPTY");
-                else sb.append(s.getCount()).append('x').append(
-                    McCompat.itemPath(s));
-                sb.append(' ');
-            }
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG] interceptOpen id={} slot-sample: {}",
-                menu == null ? -1 : menu.containerId, sb);
-        }
-
-        boolean playerCreative = mc.player != null && mc.player.getAbilities().instabuild;
-        if (containerScreen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
-            && !(containerScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
-            && playerCreative)
-        {
-            dropTabsOfClass(net.minecraft.client.gui.screens.inventory.InventoryScreen.class);
-            mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get()));
-            return true;
-        }
-        if (containerScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
-            && !playerCreative)
-        {
-            dropTabsOfClass(net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class);
-            mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
-            return true;
-        }
-
-        if (containerScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
-        {
-            dropTabsOfClass(net.minecraft.client.gui.screens.inventory.InventoryScreen.class);
-        }
-        else if (containerScreen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
-        {
-            dropTabsOfClass(net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class);
-        }
-
-        if (!HIDDEN.isEmpty())
-        {
-            for (Window w : HIDDEN) d.addWindow(w);
-            HIDDEN.clear();
-        }
-
-        Window alreadyWrapped = d.findWindowFor(containerScreen);
-        if (alreadyWrapped == null)
-        {
-
-            for (Window w : d.getWindows())
-            {
-                for (Tab t : w.getTabs())
-                {
-                    if (t.child == containerScreen) { alreadyWrapped = w; break; }
-                }
-                if (alreadyWrapped != null) break;
-            }
-        }
-        if (alreadyWrapped != null)
-        {
-
-            d.focusWindow(alreadyWrapped);
-            if (mc.screen != d)
-            {
-                mc.setScreen(d);
-            }
-            return true;
-        }
-
-        Window repl = takeReplaceSource();
-        if (repl != null)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG] interceptOpen -> replacing source window's active tab with {} (in-place update)",
-                containerScreen.getClass().getSimpleName());
-            repl.replaceActiveTab(containerScreen, mc);
-            d.focusWindow(repl);
-            if (mc.screen != d) mc.setScreen(d);
-            return true;
-        }
+        restoreHidden(d);
 
         boolean wasOpening = opening;
         opening = true;
         try
         {
-
-            boolean menuIsClassKeyed = containerScreen.getMenu() == null
-                                       || containerScreen.getMenu().containerId == 0;
-            boolean fresh = isInteractionFresh();
-            long ageMs = lastInteractionKey == null
-                ? -1L
-                : System.currentTimeMillis() - lastInteractionMs;
-            boolean targetBased = fresh && !menuIsClassKeyed;
-            Object newKey;
-            if (targetBased)
-            {
-                newKey = lastInteractionKey;
-                lastInteractionKey = null;
-            }
-            else
-            {
-                newKey = containerScreen.getClass();
-            }
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG-key] target-based={} key={} (lastKey={} ageMs={} classKeyed={})",
-                targetBased,
-                newKey instanceof Class<?> cls ? cls.getSimpleName() : String.valueOf(newKey),
-                lastInteractionKey,
-                ageMs,
-                menuIsClassKeyed);
-
-            if (newKey != null)
-            {
-                Window match = null;
-                int matchIdx = -1;
-                boolean fromMinimized = false;
-                outer:
-                for (Window w : d.getWindows())
-                {
-                    for (int i = 0; i < w.getTabs().size(); i++)
-                    {
-                        if (newKey.equals(w.getTabs().get(i).stateKey))
-                        {
-                            match = w; matchIdx = i;
-                            break outer;
-                        }
-                    }
-                }
-                if (match == null)
-                {
-                    outer2:
-                    for (Window w : MINIMIZED)
-                    {
-                        for (int i = 0; i < w.getTabs().size(); i++)
-                        {
-                            if (newKey.equals(w.getTabs().get(i).stateKey))
-                            {
-                                match = w; matchIdx = i;
-                                fromMinimized = true;
-                                break outer2;
-                            }
-                        }
-                    }
-                }
-                if (match != null)
-                {
-                    if (fromMinimized)
-                    {
-                        MINIMIZED.remove(match);
-                        match.setMinimized(false);
-                        d.addWindow(match);
-                    }
-                    match.setActiveIndex(matchIdx);
-                    d.focusWindow(match);
-
-                    AbstractContainerMenu newMenu = containerScreen.getMenu();
-                    AbstractContainerMenu existingMenu = match.getTabs().get(matchIdx).child.getMenu();
-                    if (newMenu != null && newMenu != existingMenu
-                        && newMenu.containerId != 0
-                        && mc.player != null && mc.player.connection != null)
-                    {
-                        try
-                        {
-                            mc.player.connection.send(
-                                new ServerboundContainerClosePacket(newMenu.containerId));
-                        }
-                        catch (Throwable ignored) {}
-                    }
-                    if (mc.player != null && mc.player.containerMenu == newMenu)
-                    {
-                        mc.player.containerMenu = existingMenu;
-                    }
-                    if (mc.screen != d)
-                    {
-                        mc.setScreen(d);
-                    }
-                    return true;
-                }
-            }
-
-            Window window = new Window(containerScreen, newKey);
-            d.addWindow(window);
-
-            if (mc.screen != d)
-            {
-                mc.setScreen(d);
-            }
-
+            Window window = placeScreen(mc, d, screen, menu);
             window.initialize(mc);
+            if (mc.screen != d) mc.setScreen(d);
+            d.focusWindow(window);
+            AbstractContainerMenu active = window.getChild().getMenu();
+            mc.player.containerMenu = active;
+            WindowedGuisNet.sendSetFocus(active.containerId);
+            if (active != menu && menu.containerId != 0) WindowedGuisNet.sendCloseWindow(menu.containerId);
         }
         finally
         {
@@ -557,57 +344,214 @@ public final class WindowManager
         return true;
     }
 
-    public static AbstractContainerMenu findMenuByContainerId(int containerId)
+    private static Window placeScreen(Minecraft mc, DesktopScreen d, AbstractContainerScreen<?> screen,
+                                      AbstractContainerMenu menu)
     {
-        for (Window w : allWindowsIncludingHidden())
+        TabRef wrapped = findTab(t -> t.child == screen);
+        if (wrapped != null) return reveal(d, wrapped);
+
+        TabRef sameMenu = menu.containerId == 0 ? null : findTab(t -> t.child.getMenu() == menu);
+        if (sameMenu != null) return replace(mc, d, sameMenu, screen);
+
+        Object origin = MENU_ORIGINS.remove(menu.containerId);
+        Object key = origin == null ? screen.getClass() : origin;
+
+        Window source = takeReplaceSource();
+        if (source != null) return replace(mc, d, new TabRef(source, source.getActiveIndex()), screen);
+
+        TabRef existing = findTab(t -> key.equals(t.stateKey));
+        if (existing == null)
         {
-            for (Tab t : w.getTabs())
+            Window window = new Window(screen, key);
+            d.addWindow(window);
+            return window;
+        }
+        return isSameScreen(existing.tab(), screen, menu)
+            ? reveal(d, existing)
+            : replace(mc, d, existing, screen);
+    }
+
+    private static boolean isSameScreen(Tab tab, AbstractContainerScreen<?> screen, AbstractContainerMenu menu)
+    {
+        AbstractContainerMenu old = tab.child.getMenu();
+        boolean identifiesContainer = tab.stateKey instanceof BlockPos || tab.stateKey instanceof UUID
+            || menu.containerId == 0;
+        return identifiesContainer
+            && tab.child.getClass() == screen.getClass()
+            && old.getClass() == menu.getClass()
+            && old.slots.size() == menu.slots.size();
+    }
+
+    private static Window reveal(DesktopScreen d, TabRef ref)
+    {
+        Window window = ref.window();
+        if (MINIMIZED.remove(window))
+        {
+            window.setMinimized(false);
+            d.addWindow(window);
+        }
+        window.setActiveIndex(ref.index());
+        return window;
+    }
+
+    private static Window replace(Minecraft mc, DesktopScreen d, TabRef ref, AbstractContainerScreen<?> screen)
+    {
+        Window window = reveal(d, ref);
+        window.replaceTab(ref.index(), screen, mc);
+        return window;
+    }
+
+    private static TabRef findTab(Predicate<Tab> matches)
+    {
+        for (Window window : allWindowsIncludingHidden())
+        {
+            List<Tab> tabs = window.getTabs();
+            for (int i = 0; i < tabs.size(); i++)
             {
-                try
-                {
-                    AbstractContainerMenu m = t.child.getMenu();
-                    if (m.containerId == containerId) return m;
-                }
-                catch (Throwable ignored) {}
+                if (matches.test(tabs.get(i))) return new TabRef(window, i);
             }
         }
         return null;
     }
 
-    private static void dropTabsOfClass(Class<? extends AbstractContainerScreen> cls)
+    public static AbstractContainerScreen<?> findScreen(int containerId)
     {
+        Tab tab = findTabByContainerId(containerId);
+        return tab == null ? null : tab.child;
+    }
 
-        Class<?> twin = null;
-        if (cls == net.minecraft.client.gui.screens.inventory.InventoryScreen.class)
-            twin = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class;
-        else if (cls == net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class)
-            twin = net.minecraft.client.gui.screens.inventory.InventoryScreen.class;
+    static Tab findTabByContainerId(int containerId)
+    {
+        TabRef ref = findTab(t -> t.child.getMenu().containerId == containerId);
+        return ref == null ? null : ref.tab();
+    }
 
-        for (Window w : allWindowsIncludingHidden())
+    public static AbstractContainerMenu findMenuByContainerId(int containerId)
+    {
+        Tab tab = findTabByContainerId(containerId);
+        return tab == null ? null : tab.child.getMenu();
+    }
+
+    public static AbstractContainerMenu findInactiveMenu(int containerId)
+    {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || containerId <= 0 || player.containerMenu.containerId == containerId) return null;
+        return findMenuByContainerId(containerId);
+    }
+
+    public static void activate(AbstractContainerMenu menu)
+    {
+        ScreenContext.leave();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (desktop != null) desktop.setFrontMenu(menu);
+        if (player == null || player.containerMenu == menu) return;
+        player.containerMenu = menu;
+        WindowedGuisNet.sendSetFocus(menu.containerId);
+    }
+
+    static void deactivate(AbstractContainerMenu menu)
+    {
+        ScreenContext.leave();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || player.containerMenu != menu) return;
+        Window next = desktop == null ? null : desktop.getFocusedWindow();
+        activate(next == null || next.getChild() == null || next.getChild().getMenu() == menu
+            ? player.inventoryMenu
+            : next.getChild().getMenu());
+    }
+
+    private static void checkOwner(Minecraft mc)
+    {
+        if (mc.player == owner) return;
+        reset();
+        owner = mc.player;
+    }
+
+    private static void reset()
+    {
+        ScreenContext.leave();
+        List<Window> stale = allWindowsIncludingHidden();
+        MINIMIZED.clear();
+        HIDDEN.clear();
+        replaceSource = null;
+        INTERACTIONS.clear();
+        MENU_ORIGINS.clear();
+        hideSent = false;
+        cancelDrag();
+        if (desktop != null) desktop.detachWindows();
+        desktop = null;
+        for (Window window : stale) window.dispose();
+        Taskbar.forgetWindows();
+        ShiftTarget.forget();
+        TrashDock.forgetWindows();
+        LandingFlash.forget();
+        ServerVersion.forget();
+    }
+
+    public static void tick(Minecraft mc)
+    {
+        checkOwner(mc);
+        if (mc.player == null) return;
+        ServerVersion.tick();
+        if (mc.screen != null)
         {
-            for (int i = w.getTabs().size() - 1; i >= 0; i--)
+            hideSent = false;
+            return;
+        }
+        AbstractContainerMenu active = mc.player.containerMenu;
+        boolean windowActive = active != mc.player.inventoryMenu
+            && findTab(t -> t.child.getMenu() == active) != null;
+        boolean holding = !mc.player.inventoryMenu.getCarried().isEmpty();
+        if (!windowActive && (!holding || hideSent)) return;
+
+        hideSent = true;
+        mc.player.containerMenu = mc.player.inventoryMenu;
+        if (mc.player.getAbilities().instabuild) mc.player.inventoryMenu.setCarried(ItemStack.EMPTY);
+        WindowedGuisNet.sendHideWindows();
+    }
+
+    public static boolean closeActiveMenu()
+    {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return false;
+        AbstractContainerMenu menu = player.containerMenu;
+        TabRef ref = findTab(t -> t.child.getMenu() == menu);
+        if (ref == null) return false;
+        ref.window().closeTab(ref.index());
+        return true;
+    }
+
+    public static boolean interceptScreenClose()
+    {
+        Tab tab = ScreenContext.currentTab();
+        ScreenContext.leave();
+        if (tab == null || opening) return false;
+        TabRef ref = findTab(t -> t == tab);
+        if (ref != null) ref.window().closeTab(ref.index());
+        return desktop != null && !desktop.isEmpty() && Minecraft.getInstance().screen == desktop;
+    }
+
+    static void setPointerOverDesktop(boolean value)
+    {
+        overDesktop = value;
+    }
+
+    public static boolean canThrowHeldItem()
+    {
+        return overDesktop;
+    }
+
+    private static void dropTabsOfClass(Class<? extends AbstractContainerScreen<?>> type)
+    {
+        Class<?> twin = type == InventoryScreen.class ? CreativeModeInventoryScreen.class : InventoryScreen.class;
+        for (Window window : allWindowsIncludingHidden())
+        {
+            for (int i = window.getTabs().size() - 1; i >= 0; i--)
             {
-                if (cls.isInstance(w.getTabs().get(i).child))
-                {
-                    if (twin != null)
-                    {
-
-                        WindowState s = SAVED_STATES.get(cls);
-                        if (s != null) SAVED_STATES.put(twin, s);
-                    }
-                    if (w.getTabs().size() == 1)
-                    {
-
-                        if (desktop != null) desktop.removeWindow(w);
-                        MINIMIZED.remove(w);
-                        HIDDEN.remove(w);
-                        w.getTabs().clear();
-                    }
-                    else
-                    {
-                        w.removeTab(i);
-                    }
-                }
+                if (!type.isInstance(window.getTabs().get(i).child)) continue;
+                WindowState state = WindowStatePersistence.state(SavedKey.of(type));
+                if (state != null) WindowStatePersistence.setState(SavedKey.of(twin), state);
+                window.discardTab(i);
             }
         }
     }
@@ -621,29 +565,9 @@ public final class WindowManager
         return all;
     }
 
-    public static void broadcastCarriedToAll(ItemStack stack)
-    {
-        StringBuilder ids = new StringBuilder();
-        for (Window w : allWindowsIncludingHidden())
-        {
-            for (Tab t : w.getTabs())
-            {
-                try
-                {
-                    t.child.getMenu().setCarried(stack);
-                    ids.append(t.child.getMenu().containerId).append(',');
-                }
-                catch (Throwable ignored) {}
-            }
-        }
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG-c-CARRY-SYNC] menus=[{}] item={}",
-            ids,
-            stack == null || stack.isEmpty() ? "EMPTY" : stack.getCount() + "x " + McCompat.itemPath(stack));
-    }
-
     static void onWindowClosed(Window window)
     {
+        if (window == dragSource || window == dragHoverTarget) cancelDrag();
         if (desktop != null) desktop.removeWindow(window);
         MINIMIZED.remove(window);
         HIDDEN.remove(window);
@@ -675,70 +599,19 @@ public final class WindowManager
         }
     }
 
-    public static void handleServerClose(int containerId)
+    public static boolean handleServerClose(int containerId)
     {
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG-c-SRV-CLOSE] id={} (desktop-windows={} minimized={} hidden={})",
-            containerId,
-            desktop == null ? -1 : desktop.getWindows().size(),
-            MINIMIZED.size(), HIDDEN.size());
-        for (Window w : allWindowsIncludingHidden())
-        {
-            for (int i = 0; i < w.getTabs().size(); i++)
-            {
-                try
-                {
-                    if (w.getTabs().get(i).child.getMenu().containerId != containerId) continue;
-                }
-                catch (Throwable t) { continue; }
-                me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                    "[WG-c-SRV-CLOSE] match id={} child={} stateKey={} tabs={} - {}",
-                    containerId,
-                    w.getTabs().get(i).child.getClass().getSimpleName(),
-                    w.getTabs().get(i).stateKey,
-                    w.getTabs().size(),
-                    w.getTabs().size() == 1 ? "discarding whole window" : "removing tab only");
-
-                if (w.getTabs().size() == 1)
-                {
-                    MINIMIZED.remove(w);
-                    HIDDEN.remove(w);
-                    w.discardSilently();
-                }
-                else
-                {
-                    w.removeTab(i);
-                }
-                return;
-            }
-        }
+        ScreenContext.leave();
+        TabRef ref = findTab(t -> t.child.getMenu().containerId == containerId);
+        if (ref == null) return Minecraft.getInstance().screen instanceof DesktopScreen;
+        ref.window().discardTab(ref.index());
+        return true;
     }
 
     public static void hideAll()
     {
-
         replaceSource = null;
         replaceSourceAtMs = 0;
-        if (desktop == null) return;
-        DesktopScreen d = desktop;
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG] hideAll start, windows={}", d.getWindows().size());
-        for (Window w : new ArrayList<>(d.getWindows()))
-        {
-            HIDDEN.add(w);
-        }
-        d.detachWindows();
-        Minecraft mc = Minecraft.getInstance();
-        try { mc.setScreen(null); } catch (Throwable ignored) {}
-        if (mc.screen != null)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG] setScreen(null) didn't stick - mc.screen={} - forcing", mc.screen);
-            try { mc.screen.removed(); } catch (Throwable ignored) {}
-            mc.screen = null;
-            try { mc.mouseHandler.grabMouse(); } catch (Throwable ignored) {}
-        }
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG] hideAll done, mc.screen={}, hidden={}", mc.screen, HIDDEN.size());
+        if (desktop != null) Minecraft.getInstance().setScreen(null);
     }
 }

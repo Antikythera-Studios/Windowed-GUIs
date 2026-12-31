@@ -27,6 +27,7 @@ dependencies {
     modApi "dev.architectury:architectury-neoforge:${project.architectury_version}"
 
     compileOnly "mezz.jei:jei-${project.mc_version}-common-api:${project.jei_version}"
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-neoforge:${project.rei_version}") { transitive false }
 
     common(project(path: ":common", configuration: "namedElements")) { transitive false }
     shadowBundle project(path: ":common", configuration: "transformProductionNeoForge")

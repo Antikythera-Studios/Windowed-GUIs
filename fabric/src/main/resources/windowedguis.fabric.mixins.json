@@ -4,7 +4,9 @@
   "package": "me.guivnf.mods.windowedguis.fabric.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
-  "client": [],
+  "client": [
+    "KeyMappingMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

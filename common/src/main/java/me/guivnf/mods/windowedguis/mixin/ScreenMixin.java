@@ -13,11 +13,14 @@ public abstract class ScreenMixin
 {
     @Inject(method = "renderBackground(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
             at = @At("HEAD"), cancellable = true)
-    private void windowedguis$skipBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick, CallbackInfo ci)
+    private void windowedguis$skipBackground(GuiGraphics gg, int mouseX, int mouseY, float partial, CallbackInfo ci)
     {
-        if (WindowManager.isRenderingInWindow())
-        {
-            ci.cancel();
-        }
+        if (WindowManager.isRenderingInWindow()) ci.cancel();
+    }
+
+    @Inject(method = "renderTransparentBackground", at = @At("HEAD"), cancellable = true)
+    private void windowedguis$skipDimming(GuiGraphics gg, CallbackInfo ci)
+    {
+        if (WindowManager.isRenderingInWindow()) ci.cancel();
     }
 }

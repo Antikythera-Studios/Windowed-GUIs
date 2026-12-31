@@ -1,52 +1,72 @@
 package me.guivnf.mods.windowedguis.client.compat;
 
-import net.minecraft.client.gui.GuiGraphics;
 import dev.architectury.injectables.annotations.ExpectPlatform;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+
+import java.util.function.BooleanSupplier;
 
 public final class ScreenEventBridge
 {
     private ScreenEventBridge() {}
 
     @ExpectPlatform
-    public static void firePostRender(Screen screen, GuiGraphics stack, int mouseX, int mouseY, float partial)
+    public static Screen opening(Screen current, Screen incoming)
     {
         throw new AssertionError();
     }
 
     @ExpectPlatform
-    public static void fireInit(Screen screen)
+    public static void beforeRender(Screen screen, GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         throw new AssertionError();
     }
 
     @ExpectPlatform
-    public static void fireBackgroundDrawn(Screen screen, GuiGraphics stack)
+    public static void closing(Screen screen)
     {
         throw new AssertionError();
     }
 
     @ExpectPlatform
-    public static boolean fireMouseClicked(Screen screen, double mx, double my, int button)
-    { throw new AssertionError(); }
+    public static boolean mouseClicked(Screen screen, double mx, double my, int button, BooleanSupplier action)
+    {
+        throw new AssertionError();
+    }
 
     @ExpectPlatform
-    public static boolean fireMouseReleased(Screen screen, double mx, double my, int button)
-    { throw new AssertionError(); }
+    public static boolean mouseReleased(Screen screen, double mx, double my, int button, BooleanSupplier action)
+    {
+        throw new AssertionError();
+    }
 
     @ExpectPlatform
-    public static boolean fireMouseScroll(Screen screen, double mx, double my, double delta)
-    { throw new AssertionError(); }
+    public static boolean mouseDragged(Screen screen, double mx, double my, int button, double dx, double dy, BooleanSupplier action)
+    {
+        throw new AssertionError();
+    }
 
     @ExpectPlatform
-    public static boolean fireKeyPressed(Screen screen, int keyCode, int scanCode, int modifiers)
-    { throw new AssertionError(); }
+    public static boolean mouseScrolled(Screen screen, double mx, double my, double dx, double delta, BooleanSupplier action)
+    {
+        throw new AssertionError();
+    }
 
     @ExpectPlatform
-    public static boolean fireKeyReleased(Screen screen, int keyCode, int scanCode, int modifiers)
-    { throw new AssertionError(); }
+    public static boolean keyPressed(Screen screen, int key, int scancode, int mods)
+    {
+        throw new AssertionError();
+    }
 
     @ExpectPlatform
-    public static boolean fireCharTyped(Screen screen, char codePoint, int modifiers)
-    { throw new AssertionError(); }
+    public static boolean keyReleased(Screen screen, int key, int scancode, int mods)
+    {
+        throw new AssertionError();
+    }
+
+    @ExpectPlatform
+    public static boolean charTyped(Screen screen, char c, int mods)
+    {
+        throw new AssertionError();
+    }
 }

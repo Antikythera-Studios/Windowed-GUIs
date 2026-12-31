@@ -1,6 +1,6 @@
 package me.guivnf.mods.windowedguis.mixin;
 
-import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
+import me.guivnf.mods.windowedguis.server.MenuSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 @Mixin(ContainerOpenersCounter.class)
 public abstract class ContainerOpenersCounterMixin
@@ -23,52 +24,34 @@ public abstract class ContainerOpenersCounterMixin
     @Shadow protected abstract boolean isOwnContainer(Player player);
 
     @Inject(method = "getPlayersWithContainerOpen", at = @At("RETURN"), cancellable = true)
-    private void windowedguis$countTrackedViewers(Level level, BlockPos pos,
-                                                   CallbackInfoReturnable<java.util.List<Player>> cir)
+    private void windowedguis$addWindowViewers(Level level, BlockPos pos, CallbackInfoReturnable<List<Player>> cir)
     {
-        try
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        List<Player> viewers = new ArrayList<>(cir.getReturnValue());
+        for (ServerPlayer player : serverLevel.players())
         {
-            if (!(level instanceof ServerLevel sl)) return;
-            java.util.List<Player> vanilla = cir.getReturnValue();
-            java.util.List<Player> merged = null;
-            for (ServerPlayer sp : sl.players())
-            {
-                if (vanilla != null && vanilla.contains(sp)) continue;
-                if (!windowedguis$playerViews(sp)) continue;
-                if (merged == null)
-                {
-                    merged = new java.util.ArrayList<>(
-                        vanilla == null ? java.util.List.of() : vanilla);
-                }
-                merged.add(sp);
-            }
-            if (merged != null) cir.setReturnValue(merged);
+            if (!viewers.contains(player) && windowedguis$isViewing(player)) viewers.add(player);
         }
-        catch (Throwable ignored) {}
+        if (viewers.size() > cir.getReturnValue().size()) cir.setReturnValue(viewers);
     }
 
     @Unique
-    private boolean windowedguis$playerViews(ServerPlayer sp)
+    private boolean windowedguis$isViewing(ServerPlayer player)
     {
-
-        if (this.isOwnContainer(sp)) return true;
-
-        Map<Integer, AbstractContainerMenu> menus = ServerMenuTracker.get(sp);
-        if (menus == null || menus.isEmpty()) return false;
-        AbstractContainerMenu saved = sp.containerMenu;
+        if (isOwnContainer(player)) return true;
+        AbstractContainerMenu active = player.containerMenu;
         try
         {
-            for (AbstractContainerMenu m : menus.values())
+            for (AbstractContainerMenu menu : MenuSession.of(player).menus())
             {
-                if (m == saved) continue;
-                sp.containerMenu = m;
-                if (this.isOwnContainer(sp)) return true;
+                player.containerMenu = menu;
+                if (isOwnContainer(player)) return true;
             }
+            return false;
         }
         finally
         {
-            sp.containerMenu = saved;
+            player.containerMenu = active;
         }
-        return false;
     }
 }

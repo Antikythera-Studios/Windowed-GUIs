@@ -3,7 +3,9 @@
   "minVersion": "0.8",
   "package": "me.guivnf.mods.windowedguis.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "ServerPlayerOpenMenuMixin"
+  ],
   "client": [],
   "injectors": {
     "defaultRequire": 1

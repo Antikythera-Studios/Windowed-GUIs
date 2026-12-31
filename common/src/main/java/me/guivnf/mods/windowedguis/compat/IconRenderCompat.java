@@ -22,7 +22,7 @@ public final class IconRenderCompat
                 gg, x, y, x + size, y + size, scale, 0.0625f, 0.0f, 0.0f, entity);
             return true;
         }
-        catch (Throwable ignored)
+        catch (RuntimeException e)
         {
             return false;
         }
