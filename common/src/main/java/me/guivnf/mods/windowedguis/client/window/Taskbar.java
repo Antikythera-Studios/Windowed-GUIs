@@ -37,7 +37,7 @@ public final class Taskbar
 
     private enum Tool
     {
-        SETTINGS(Sprite.SETTINGS), SEARCH(Sprite.SEARCH), TIDY(Sprite.TIDY);
+        SETTINGS(Sprite.SETTINGS), SEARCH(Sprite.SEARCH), TIDY(Sprite.TIDY), DEPOSIT(Sprite.DEPOSIT), RESTOCK(Sprite.RESTOCK);
 
         private final Sprite icon;
 
@@ -53,6 +53,8 @@ public final class Taskbar
                 case SETTINGS -> Component.translatable("windowedguis.config.title");
                 case SEARCH -> WindowKeys.describe(WindowKeys.SEARCH);
                 case TIDY -> WindowKeys.describe(WindowKeys.TIDY);
+                case DEPOSIT -> WindowKeys.describe(WindowKeys.DEPOSIT);
+                case RESTOCK -> WindowKeys.describe(WindowKeys.RESTOCK);
             };
         }
     }
@@ -322,12 +324,12 @@ public final class Taskbar
         Area area = group.area;
         boolean hovered = area.contains(mouseX, mouseY);
         int state = group.contains(focused) ? 2 : hovered ? 1 : group.isMinimized() ? 3 : 0;
-        Sprite.TASKBAR_ENTRY.draw(gg, area, state);
+        Sprite.TASKBAR_ENTRY.draw(gg, area.x(), area.y(), area.width(), area.height(), 0, state, group.tint());
         group.windows.get(0).renderTaskbarIcon(gg, area.x() + 1, area.y() + 1, area.width() - 2);
 
         gg.pose().pushPose();
         gg.pose().translate(0f, 0f, ABOVE_ICONS);
-        boolean closable = hovered && group.windows.size() == 1;
+        boolean closable = hovered && !Transfers.isHolding() && group.windows.size() == 1;
         ContainerStatus status = group.status();
         int badge = Math.round(Sprite.BADGES.width * Math.max(1f, textScale()));
         if (group.windows.stream().anyMatch(Window::hasMultipleTabs)) renderBadge(gg, area.x(), area.y(), badge, 0);
@@ -336,8 +338,9 @@ public final class Taskbar
             Area close = closeArea(area);
             WindowButton.CLOSE.draw(gg, close.x(), close.y(), close.width(), close.contains(mouseX, mouseY));
         }
-        else if (status.done()) renderBadge(gg, area.right() - badge, area.y(), badge, 1);
-        else if (status.full()) renderBadge(gg, area.right() - badge, area.y(), badge, 2);
+        if (group.windows.stream().anyMatch(Window::isGuarded)) renderBadge(gg, area.x(), area.bottom() - badge, badge, 3);
+        if (!closable && status.done()) renderBadge(gg, area.right() - badge, area.y(), badge, 1);
+        else if (!closable && status.full()) renderBadge(gg, area.right() - badge, area.y(), badge, 2);
 
         int bottom = area.bottom() - 1;
         if (status.isWorking())
@@ -399,7 +402,11 @@ public final class Taskbar
         TaskbarGroup group = groupAt(mouseX, mouseY);
         if (tool == Tool.SEARCH && WindowManager.isSearching()) return;
         if (tool != null) renderTooltip(gg, tool.label(), toolArea(tool));
-        else if (group != null && group.windows.size() == 1) renderTooltip(gg, group.windows.get(0).label(), group.area);
+        else if (group != null && group.windows.size() == 1)
+        {
+            Component name = group.windows.get(0).label();
+            renderTooltip(gg, Transfers.isHolding() ? Component.translatable("windowedguis.taskbar.put_in", name) : name, group.area);
+        }
     }
 
     private static void renderTooltip(GuiGraphics gg, Component text, Area anchor)
@@ -413,7 +420,9 @@ public final class Taskbar
 
     public static boolean mouseClicked(double mx, double my, int button)
     {
-        if (button != 0 || WindowedGuisConfig.hideTaskbar) return false;
+        if (WindowedGuisConfig.hideTaskbar) return false;
+        if (dropHeldItem(mx, my, button)) return true;
+        if (button != 0) return false;
         if (!isShown())
         {
             if (!handleArea().contains(mx, my)) return false;
@@ -433,6 +442,23 @@ public final class Taskbar
         return true;
     }
 
+    static boolean dropHeldItem(double mx, double my, int button)
+    {
+        if (button > 1 || !Transfers.isHolding() || !wantsMouseAt(mx, my)) return false;
+        Window window = windowAt(mx, my);
+        if (window == null) return false;
+        Transfers.drop(window, button);
+        return true;
+    }
+
+    private static Window windowAt(double mx, double my)
+    {
+        TaskbarGroup group = groupAt(mx, my);
+        if (group != null) return group.windows.size() == 1 ? group.windows.get(0) : null;
+        TaskbarGroup open = openGroup();
+        return open == null ? null : TaskbarList.windowAt(open, mx, my);
+    }
+
     private static void use(Tool tool)
     {
         Minecraft mc = Minecraft.getInstance();
@@ -441,6 +467,8 @@ public final class Taskbar
             case SETTINGS -> mc.setScreen(new ConfigScreen(mc.screen));
             case SEARCH -> WindowManager.toggleSearch();
             case TIDY -> WindowManager.tidy();
+            case DEPOSIT -> Transfers.deposit();
+            case RESTOCK -> Transfers.restock();
         }
     }
 

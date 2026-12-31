@@ -27,7 +27,7 @@ final class RenamePopup extends TextPopup
         window = renamed;
         tab = renamed.activeTab();
         box.setHint(tab.originalTitle().copy().withStyle(style -> style.withColor(GuiColors.TEXT_HINT.argb())));
-        box.setValue(WindowNames.get(tab.stateKey).name());
+        box.setValue(WindowNames.get(tab.savedKey).name());
         open();
     }
 
@@ -73,7 +73,7 @@ final class RenamePopup extends TextPopup
     @Override
     void submit()
     {
-        WindowNames.rename(tab.stateKey, box.getValue().trim());
+        WindowNames.rename(tab.savedKey, box.getValue().trim());
         tab.applyName();
         close();
     }
@@ -89,6 +89,6 @@ final class RenamePopup extends TextPopup
     {
         if (!iconArea(area).contains(mx, my)) return;
         ItemStack held = tab.child.getMenu().getCarried();
-        WindowNames.setIcon(tab.stateKey, held.isEmpty() ? null : held.getItem());
+        WindowNames.setIcon(tab.savedKey, held.isEmpty() ? null : held.getItem());
     }
 }

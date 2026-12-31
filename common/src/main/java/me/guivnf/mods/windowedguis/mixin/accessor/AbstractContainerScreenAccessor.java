@@ -18,6 +18,9 @@ public interface AbstractContainerScreenAccessor
     @Accessor("imageHeight")
     int windowedguis$getImageHeight();
 
+    @Accessor("imageHeight")
+    void windowedguis$setImageHeight(int v);
+
     @Accessor("inventoryLabelY")
     int windowedguis$getInventoryLabelY();
 
@@ -35,6 +38,9 @@ public interface AbstractContainerScreenAccessor
 
     @Accessor("topPos")
     void windowedguis$setTopPos(int v);
+
+    @Invoker("renderSlot")
+    void windowedguis$renderSlot(GuiGraphics gg, Slot slot);
 
     @Invoker("findSlot")
     @Nullable

@@ -10,6 +10,7 @@ import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.compat.IconRenderCompat;
 import me.guivnf.mods.windowedguis.compat.inventoryprofiles.InventoryProfilesCompat;
 import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
+import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotView;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
@@ -19,7 +20,6 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
@@ -49,7 +49,8 @@ public final class Tab
     private static final int RECIPE_BOOK_SCREEN_W = 379;
 
     public final AbstractContainerScreen<?> child;
-    public Object stateKey;
+    public final Object stateKey;
+    final String savedKey;
     public int naturalW;
     public int naturalH;
     public boolean initialized;
@@ -65,15 +66,23 @@ public final class Tab
     private InventoryCrop crop;
     private int cropLayout;
     private boolean overlaid;
-    private int trashSlotY = TrashSlotCompat.NOT_SHOWN;
+    TrashSlotView trashSlot;
+    private int profileButtonsTop;
 
     public Tab(AbstractContainerScreen<?> child, Object stateKey)
     {
         this.child = child;
         this.stateKey = stateKey == null ? child.getClass() : stateKey;
+        this.savedKey = SavedKey.of(this.stateKey);
         this.originalTitle = child.getTitle() == null ? Component.empty() : child.getTitle();
-        this.tintColor = WindowManager.getTabColor(this.stateKey);
+        this.tintColor = WindowStatePersistence.tabColor(savedKey);
         this.showsArmor = child.getMenu().slots.stream().anyMatch(Tab::isArmorSlot);
+    }
+
+    void paint(int color)
+    {
+        tintColor = color;
+        WindowStatePersistence.setTabColor(savedKey, color);
     }
 
     private static boolean isArmorSlot(Slot slot)
@@ -102,7 +111,7 @@ public final class Tab
 
     private void showName()
     {
-        WindowNames.Entry named = WindowNames.get(stateKey);
+        WindowNames.Entry named = WindowNames.get(savedKey);
         String name = Minecraft.getInstance().font.plainSubstrByWidth(named.name(), naturalW - TITLE_MARGIN);
         ((ScreenAccessor) child).windowedguis$setTitle(named.hasName() ? Component.literal(name) : originalTitle);
     }
@@ -117,7 +126,7 @@ public final class Tab
 
     Component label()
     {
-        WindowNames.Entry named = WindowNames.get(stateKey);
+        WindowNames.Entry named = WindowNames.get(savedKey);
         if (named.hasName()) return Component.literal(named.name());
         if (isPlayerInventory()) return Component.translatable("container.inventory");
         String title = originalTitle.getString().isEmpty() ? child.getClass().getSimpleName() : originalTitle.getString();
@@ -134,21 +143,20 @@ public final class Tab
 
     private void afterInit()
     {
-        TrashSlotCompat.afterInit(child);
+        trashSlot = TrashSlotCompat.afterInit(child);
         createProfileButtons();
     }
 
     private void createProfileButtons()
     {
-        trashSlotY = TrashSlotCompat.slotY(child);
-        int keepClearUntil = trashSlotY == TrashSlotCompat.NOT_SHOWN ? 0 : trashSlotY + TrashSlotCompat.SLOT_SIZE;
+        profileButtonsTop = TrashDock.bottomOf(this);
         ScreenContext.runMenuOnly(this, () -> profileButtons =
-            InventoryProfilesCompat.createWindowButtons(child, naturalH, trashSlotY, keepClearUntil));
+            InventoryProfilesCompat.createWindowButtons(child, naturalH, naturalH, profileButtonsTop));
     }
 
     void refreshProfileButtons()
     {
-        if (profileButtons != null && TrashSlotCompat.slotY(child) != trashSlotY) createProfileButtons();
+        if (profileButtons != null && TrashDock.bottomOf(this) != profileButtonsTop) createProfileButtons();
     }
 
     private boolean readNaturalSize()
@@ -187,7 +195,7 @@ public final class Tab
     {
         try
         {
-            TrashSlotCompat.render(child, () ->
+            TrashSlotCompat.withoutHint(() ->
                 ScreenContext.runMenuOnly(this, () ->
                 {
                     InventoryProfilesCompat.showButtons(profileButtons);
@@ -263,9 +271,6 @@ public final class Tab
             return cmx >= 0 && cmx < naturalW && y >= -CREATIVE_TAB_H && y < naturalH + CREATIVE_TAB_H;
         }
         if (InventoryProfilesCompat.isOver(profileButtons, x, y)) return true;
-        if (child instanceof InventoryScreen && TrashSlotCompat.isPresent()
-            && cmx >= 0 && cmx < naturalW + TrashSlotCompat.WORKSPACE_PAD_RIGHT
-            && y >= 0 && y < naturalH + TrashSlotCompat.WORKSPACE_PAD_BOTTOM) return true;
         AbstractContainerScreenAccessor access = (AbstractContainerScreenAccessor) child;
         int left = access.windowedguis$getLeftPos();
         int top = access.windowedguis$getTopPos();
@@ -375,7 +380,7 @@ public final class Tab
 
     public void renderIcon(GuiGraphics gg, int x, int y, int size)
     {
-        Item chosen = WindowNames.get(stateKey).icon();
+        Item chosen = WindowNames.get(savedKey).icon();
         if (chosen != null)
         {
             renderItemIcon(gg, new ItemStack(chosen), x, y, size);

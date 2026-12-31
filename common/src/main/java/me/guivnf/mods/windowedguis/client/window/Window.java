@@ -5,12 +5,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
 import me.guivnf.mods.windowedguis.compat.inventoryprofiles.InventoryProfilesCompat;
-import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
 import me.guivnf.mods.windowedguis.config.PreviewSnapshot;
 import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
 import me.guivnf.mods.windowedguis.mixin.accessor.CreativeModeInventoryScreenAccessor;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
+import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -40,8 +40,13 @@ public class Window
     private static final int MIN_VISIBLE = 40;
     private static final int MIN_VISIBLE_BOTTOM = 20;
     private static final int NOT_SHIFTED = Integer.MIN_VALUE;
+    private static final int NUB_REST = -3;
+    private static final int NUB_SNAP = 5;
+    private static final int NUB_DRAG_START = 3;
+    private static final int NUB_DISTANCE = 24;
+    private static final long REFUSAL_MS = 350;
+    private static final int REFUSAL_TINT = 0xFFFF5A5A;
     static final int BTN = 9;
-    static final int BTN_MARGIN = 3;
     static final int BTN_GAP = 2;
     static final float MIN_SCALE = 0.5f;
     static final float MAX_SCALE = 3.0f;
@@ -56,7 +61,7 @@ public class Window
         return WindowedGuisConfig.maxVisibleTabs;
     }
 
-    private enum DragMode { NONE, MOVE, TAB_GRAB }
+    private enum DragMode { NONE, MOVE, TAB_GRAB, BUTTONS }
 
     private final List<Tab> tabs = new ArrayList<>();
     private int activeIndex = 0;
@@ -78,11 +83,15 @@ public class Window
     private double tabGrabStartMy;
 
     private boolean pinned;
+    private boolean guarded;
+    private long refusedAt = Long.MIN_VALUE;
+    private boolean buttonsMoved;
+    private WindowPlacement.Spot foundSpot;
     private boolean minimized;
     private final WindowOptionsMenu optionsMenu = new WindowOptionsMenu(this);
     private int tabScrollIndex;
 
-    private int nubOffX = -3;
+    private int nubOffX = NUB_REST;
     private int nubOffY = 0;
 
     private int previewFramesUntilCapture = 4;
@@ -162,21 +171,23 @@ public class Window
 
         if (!initialized)
         {
-            WindowManager.WindowState saved = WindowManager.getSavedState(activeTab().stateKey);
+            WindowState saved = WindowStatePersistence.state(activeTab().savedKey);
             if (saved != null)
             {
-                x = saved.x;
-                y = saved.y;
-                scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, saved.scale));
-                pinned = saved.pinned;
-                nubOffX = saved.nubOffX;
-                nubOffY = saved.nubOffY;
+                x = saved.x();
+                y = saved.y();
+                scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, saved.scale()));
+                pinned = saved.pinned();
+                guarded = saved.guarded();
+                nubOffX = saved.nubOffX();
+                nubOffY = saved.nubOffY();
             }
             else
             {
                 WindowPlacement.Spot spot = WindowPlacement.findSpot(this, WindowManager.getAllOpenWindows());
                 x = spot.x();
                 y = spot.y();
+                foundSpot = spot;
             }
             clampToScreen();
             makeRoomAtLeft();
@@ -365,7 +376,8 @@ public class Window
 
     public boolean hitWindow(double mx, double my)
     {
-        return hitFrame(mx, my) || hitNub(mx, my) || optionsMenu.contains(mx, my) || hitContent(mx, my);
+        return hitFrame(mx, my) || hitNub(mx, my) || optionsMenu.contains(mx, my)
+            || TrashDock.contains(this, mx, my) || hitContent(mx, my);
     }
 
     public boolean isActive()
@@ -464,6 +476,7 @@ public class Window
             PreviewSnapshot.captureIfMissing(getChild().getClass(), contentX(), contentY(), contentW(), contentH());
         }
 
+        TrashDock.render(this, gg, mouseX, mouseY);
         renderChromeNub(gg, mouseX, mouseY);
         optionsMenu.render(gg, mouseX, mouseY);
     }
@@ -639,6 +652,27 @@ public class Window
         Sprite.SHIFT_TARGET.draw(gg, new Area(x, frameTop(), outerWidth(), y + outerHeight() - frameTop()).grown(2));
     }
 
+    private boolean renderButtonsTooltip(GuiGraphics gg, int mouseX, int mouseY)
+    {
+        if (optionsMenu.isOpen() || !hitOptionsBtn(mouseX, mouseY)) return false;
+        if (dragMode == DragMode.BUTTONS) return true;
+        gg.renderComponentTooltip(Minecraft.getInstance().font, List.of(Component.translatable("windowedguis.window.options"),
+            Component.translatable("windowedguis.window.options.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+        return true;
+    }
+
+    void refuse()
+    {
+        refusedAt = Util.getMillis();
+    }
+
+    void renderRefusal(GuiGraphics gg)
+    {
+        if (Util.getMillis() - refusedAt >= REFUSAL_MS || refusedAt == Long.MIN_VALUE) return;
+        Area area = new Area(x, frameTop(), outerWidth(), y + outerHeight() - frameTop()).grown(2);
+        Sprite.SHIFT_TARGET.draw(gg, area.x(), area.y(), area.width(), area.height(), 0, 0, REFUSAL_TINT);
+    }
+
     private void renderChromeNub(GuiGraphics gg, int mouseX, int mouseY)
     {
         boolean optionsHover = hitOptionsBtn(mouseX, mouseY) || optionsMenu.isOpen();
@@ -653,7 +687,7 @@ public class Window
 
         if (!WindowedGuisConfig.transparentChromeBg)
         {
-            Sprite.WINDOW_CHROME.draw(gg, nNubX(), nNubY(), 0, nubMergesDown() ? 1 : 0);
+            Sprite.WINDOW_CHROME.draw(gg, nNubX(), nNubY(), NUB_W, NUB_H, 0, nubMergesDown() ? 1 : 0, activeTab().tintColor);
         }
         if (WindowedGuisConfig.showOptionsBtn) WindowButton.OPTIONS.draw(gg, nOptionsBtnX(), nOptionsBtnY(), BTN, optionsHover);
         if (WindowedGuisConfig.showMinimizeBtn) WindowButton.MINIMIZE.draw(gg, nMinBtnX(), nMinBtnY(), BTN, minHover);
@@ -731,9 +765,9 @@ public class Window
             close();
             return true;
         }
-        if (hitOptionsBtn(mx, my))
+        if (button == 0 && hitOptionsBtn(mx, my))
         {
-            optionsMenu.toggle();
+            grabButtons(mx, my);
             return true;
         }
         if (hitMinimizeBtn(mx, my))
@@ -774,6 +808,7 @@ public class Window
             }
         }
 
+        if (TrashDock.mouseClicked(this, mx, my, button)) return true;
         if (hitContent(mx, my))
         {
             clickContent(mx, my, button);
@@ -792,16 +827,16 @@ public class Window
 
         if (withChild(tab, () -> InventoryProfilesCompat.mouseClicked(cmx, cmy, button))) return;
 
-        boolean onTrashSlot = TrashSlotCompat.isOver(child, cmx, cmy);
-        boolean wouldInteract = onTrashSlot || wouldChildInteract(mx, my);
-        if (!onTrashSlot && ((AbstractContainerScreenAccessor) child).windowedguis$findSlot(cmx, cmy) == null)
+        if (TrashDock.useMouseKey(this, button)) return;
+        boolean wouldInteract = wouldChildInteract(mx, my);
+        if (((AbstractContainerScreenAccessor) child).windowedguis$findSlot(cmx, cmy) == null)
         {
             WindowManager.markReplaceSource(this);
         }
         withChild(tab, () -> ShiftTarget.whileClicking(() -> ChildInput.mouseClicked(child, cmx, cmy, button)));
 
         if (closed || activeTab() != tab) return;
-        if (onTrashSlot || childWidgetUnderCursor(mx, my) || isChildScrolling() || !hitNaturalContent(mx, my)) return;
+        if (childWidgetUnderCursor(mx, my) || isChildScrolling() || !hitNaturalContent(mx, my)) return;
         if (button == 0 && isDoubleClick(mx, my)) WindowManager.getOrCreateDesktop().rename(this);
         else if (!pinned && !wouldInteract) beginMove(mx, my);
     }
@@ -821,7 +856,6 @@ public class Window
         boolean[] handled = new boolean[1];
         ScreenContext.run(tab, () ->
         {
-            TrashSlotCompat.Token trashSlot = TrashSlotCompat.enter(tab.child);
             InventoryProfilesCompat.showButtons(tab.profileButtons);
             try
             {
@@ -834,7 +868,6 @@ public class Window
             finally
             {
                 InventoryProfilesCompat.showButtons(null);
-                TrashSlotCompat.exit(trashSlot);
             }
         });
         return handled[0];
@@ -866,6 +899,42 @@ public class Window
         WindowSnap.clear();
     }
 
+    private void grabButtons(double mx, double my)
+    {
+        dragMode = DragMode.BUTTONS;
+        buttonsMoved = false;
+        dragOffX = frameX(mx) - nubOffX;
+        dragOffY = frameY(my) - nubOffY;
+    }
+
+    private void moveButtons(double mx, double my)
+    {
+        int movedX = (int) Math.round(frameX(mx) - dragOffX);
+        int movedY = (int) Math.round(frameY(my) - dragOffY);
+        if (!buttonsMoved && Math.hypot(movedX - nubOffX, movedY - nubOffY) < NUB_DRAG_START) return;
+        buttonsMoved = true;
+        optionsMenu.close();
+        int leftRest = NUB_W - naturalW() - NUB_REST;
+        nubOffX = Mth.clamp(movedX, -naturalW(), NUB_W);
+        nubOffY = Mth.clamp(movedY, -NUB_DISTANCE, naturalH() - chromeAttachY() + NUB_H);
+        if (Screen.hasShiftDown()) return;
+        if (Math.abs(nubOffY) <= NUB_SNAP) nubOffY = 0;
+        if (Math.abs(nubOffX - NUB_REST) <= NUB_SNAP) nubOffX = NUB_REST;
+        else if (Math.abs(nubOffX - leftRest) <= NUB_SNAP) nubOffX = leftRest;
+    }
+
+    int besideButtons(int wanted, int width)
+    {
+        int left = nNubX() - NUB_PAD;
+        int right = nNubX() + NUB_W + NUB_PAD;
+        boolean clear = nNubY() >= 0 || nNubY() + NUB_H <= -width || wanted + width <= left || wanted >= right;
+        if (clear) return wanted;
+        boolean fitsLeft = left - width >= 0;
+        boolean fitsRight = right + width <= naturalW();
+        if (fitsLeft && (!fitsRight || wanted + width - left <= right - wanted)) return left - width;
+        return fitsRight ? right : wanted;
+    }
+
     private void beginMove(double mx, double my)
     {
         dragMode = DragMode.MOVE;
@@ -884,6 +953,13 @@ public class Window
         {
             dragMode = DragMode.NONE;
             grabbedTab = null;
+            return true;
+        }
+        if (dragMode == DragMode.BUTTONS)
+        {
+            dragMode = DragMode.NONE;
+            if (buttonsMoved) saveState();
+            else optionsMenu.toggle();
             return true;
         }
         if (dragMode == DragMode.MOVE)
@@ -918,6 +994,11 @@ public class Window
                     detached.beginMove(mx, my);
                 }
             }
+            return true;
+        }
+        if (dragMode == DragMode.BUTTONS)
+        {
+            if (!pinned) moveButtons(mx, my);
             return true;
         }
         if (dragMode == DragMode.MOVE)
@@ -965,7 +1046,20 @@ public class Window
         Tab tab = activeTab();
         if (tab == null) return false;
         promoteToActive();
-        return withChild(tab, () -> ScreenEventBridge.keyPressed(tab.child, key, scancode, mods));
+        return withChild(tab, () -> TrashDock.duringKey(this, pointerX(), pointerY(),
+            () -> ScreenEventBridge.keyPressed(tab.child, key, scancode, mods)));
+    }
+
+    static double pointerX()
+    {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+    }
+
+    static double pointerY()
+    {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
     }
 
     public boolean keyReleased(int key, int scancode, int mods)
@@ -997,6 +1091,7 @@ public class Window
     public void renderTooltipOnly(GuiGraphics gg, int mouseX, int mouseY)
     {
         if (!initialized || closed) return;
+        if (optionsMenu.renderTooltip(gg, mouseX, mouseY) || renderButtonsTooltip(gg, mouseX, mouseY) || TrashDock.renderTooltip(this, gg, mouseX, mouseY)) return;
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
         modelView.translate(contentX(), contentY(), 0.0);
@@ -1027,7 +1122,6 @@ public class Window
     {
         if (closed) return;
         closed = true;
-        saveState();
         List<Tab> closing = new ArrayList<>(tabs);
         WindowManager.onWindowClosed(this);
         for (Tab t : closing) closeOnServer(t);
@@ -1055,7 +1149,6 @@ public class Window
         }
         if (closed) return;
         closed = true;
-        saveState();
         WindowManager.onWindowClosed(this);
         dispose();
     }
@@ -1104,27 +1197,23 @@ public class Window
 
     void saveState()
     {
-        Tab t = activeTab();
-        if (t == null) return;
-        Object key = t.stateKey;
-        if (initialized && key != null)
-        {
-            WindowManager.saveState(key, x, y, scale, pinned,
-                nubOffX, nubOffY);
-        }
+        Tab tab = activeTab();
+        if (!initialized || tab == null) return;
+        WindowStatePersistence.setState(tab.savedKey, new WindowState(x, y, scale, pinned, guarded, nubOffX, nubOffY));
     }
 
     void resetToDefault()
     {
         scale = 1.0f;
         pinned = false;
-        nubOffX = -3;
+        guarded = false;
+        nubOffX = NUB_REST;
         nubOffY = 0;
-        Area space = Taskbar.workArea();
-        x = space.x() + (space.width() - outerWidth()) / 2;
-        y = space.y() + (space.height() - outerHeight()) / 2;
-        clampToScreen();
-        saveState();
+        activeTab().paint(Sprite.NO_TINT);
+        TrashDock.forgetSpot(this);
+        WindowStatePersistence.forgetState(activeTab().savedKey);
+        WindowPlacement.Spot spot = WindowPlacement.findSpot(this, WindowManager.getAllOpenWindows());
+        setPosition(spot.x(), spot.y());
     }
 
     public void closeDropdown()
@@ -1132,12 +1221,22 @@ public class Window
         optionsMenu.close();
     }
 
+    void avoidItemLists()
+    {
+        boolean untouched = foundSpot != null && x == foundSpot.x() && y == foundSpot.y() && dragMode == DragMode.NONE;
+        if (!untouched) return;
+        foundSpot = WindowPlacement.findSpot(this, WindowManager.getAllOpenWindows());
+        setPosition(foundSpot.x(), foundSpot.y());
+    }
+
     int x() { return x; }
     int y() { return y; }
     float scale() { return scale; }
     boolean isPinned() { return pinned; }
-    int chromeOffsetX() { return nubOffX; }
-    int chromeOffsetY() { return nubOffY; }
+    boolean isGuarded() { return guarded; }
+    double frameX(double mx) { return (mx - x) / scale; }
+    double frameY(double my) { return (my - y) / scale; }
+    int buttonsBottom() { return y + Math.round((nNubY() + NUB_H) * scale); }
 
     void setScale(float value)
     {
@@ -1151,10 +1250,11 @@ public class Window
         saveState();
     }
 
-    void nudgeChrome(int dx, int dy)
+    void setGuarded(boolean value)
     {
-        nubOffX += dx;
-        nubOffY += dy;
+        if (guarded == value) return;
+        guarded = value;
+        if (guarded && ShiftTarget.is(this)) ShiftTarget.toggle(this);
         saveState();
     }
 

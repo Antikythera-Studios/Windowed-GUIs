@@ -6,6 +6,8 @@ import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -41,6 +43,8 @@ public final class MenuSession
     private boolean background;
     private boolean keepCursor;
     private boolean clientOutdated;
+    private boolean sameVersion = true;
+    private boolean warned;
     private AbstractContainerMenu closingMenu;
     private ItemStack savedCursor = ItemStack.EMPTY;
     private AbstractContainerMenu entered;
@@ -58,6 +62,30 @@ public final class MenuSession
     public static MenuSession of(ServerPlayer player)
     {
         return ((MenuSessionHolder) player).windowedguis$menuSession();
+    }
+
+    public boolean isSameVersion()
+    {
+        return sameVersion;
+    }
+
+    public void setSameVersion(boolean value)
+    {
+        sameVersion = value;
+    }
+
+    public void keepVersion(MenuSession before)
+    {
+        sameVersion = before.sameVersion;
+        warned = before.warned;
+    }
+
+    public void warnOldClient()
+    {
+        if (warned) return;
+        warned = true;
+        player.sendSystemMessage(Component.translatableWithFallback("windowedguis.version.you_old",
+            "Windowed GUIs does not work here: your version is older than the server's. Update the mod on your side.").withStyle(ChatFormatting.YELLOW));
     }
 
     private boolean keepsMenusOpen()

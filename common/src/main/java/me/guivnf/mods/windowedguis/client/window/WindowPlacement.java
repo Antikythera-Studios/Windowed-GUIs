@@ -1,12 +1,17 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import me.guivnf.mods.windowedguis.compat.ItemLists;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 final class WindowPlacement
 {
     static final int GAP = 4;
+    private static final int COVERED_WINDOW = 4;
 
     private WindowPlacement() {}
 
@@ -18,7 +23,7 @@ final class WindowPlacement
     {
         List<Area> taken = others.stream()
             .filter(other -> other != window && other.isPlaced() && !other.isMinimized())
-            .map(Window::outerArea).toList();
+            .flatMap(other -> Stream.of(other.outerArea(), TrashDock.area(other))).filter(Objects::nonNull).toList();
         Area space = Taskbar.workArea();
         int width = window.outerWidth();
         int height = window.outerHeight();
@@ -29,9 +34,10 @@ final class WindowPlacement
         int maxY = Math.max(minY, space.bottom() - height);
         Spot middle = new Spot((minX + maxX) / 2, Math.max(minY, space.y() + (space.height() - height) / 2));
 
+        List<Area> lists = ItemLists.areas();
         List<Integer> columns = new ArrayList<>(List.of(middle.x(), minX, maxX));
         List<Integer> rows = new ArrayList<>(List.of(middle.y(), minY, maxY));
-        for (Area area : taken)
+        for (Area area : Stream.concat(taken.stream(), lists.stream()).toList())
         {
             columns.add(area.right() + GAP);
             columns.add(area.x() - GAP - width);
@@ -48,7 +54,8 @@ final class WindowPlacement
                 if (x < minX || x > maxX || y < minY || y > maxY) continue;
                 Area area = new Area(x, y - rise, width, height + rise);
                 long covered = taken.stream().mapToLong(area::overlap).sum();
-                long cost = covered * (space.width() + space.height()) + Math.abs(x - middle.x()) + Math.abs(y - middle.y());
+                long hidden = covered * COVERED_WINDOW + lists.stream().mapToLong(area::overlap).sum();
+                long cost = hidden * (space.width() + space.height()) + Math.abs(x - middle.x()) + Math.abs(y - middle.y());
                 if (cost >= bestCost) continue;
                 bestCost = cost;
                 best = new Spot(x, y);
@@ -79,9 +86,23 @@ final class WindowPlacement
 
     private static void tidyInRows(List<Window> windows)
     {
-        Area space = Taskbar.workArea();
+        Area space = ItemLists.uncovered(Taskbar.workArea());
         List<Row> rows = rows(windows, space.width());
-        int total = rows.stream().mapToInt(Row::height).sum() + GAP * (rows.size() - 1);
+        if (heightOf(rows) > space.height() || rows.stream().anyMatch(row -> row.width() > space.width()))
+        {
+            arrange(rows(windows, Taskbar.workArea().width()), Taskbar.workArea());
+        }
+        else arrange(rows, space);
+    }
+
+    private static int heightOf(List<Row> rows)
+    {
+        return rows.stream().mapToInt(Row::height).sum() + GAP * (rows.size() - 1);
+    }
+
+    private static void arrange(List<Row> rows, Area space)
+    {
+        int total = heightOf(rows);
         int overflow = Math.max(0, total - space.height());
         int pull = rows.size() < 2 ? 0 : (overflow + rows.size() - 2) / (rows.size() - 1);
         int y = space.y() + Math.max(0, (space.height() - total) / 2);

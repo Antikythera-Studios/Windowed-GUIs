@@ -2,7 +2,9 @@ package me.guivnf.mods.windowedguis.compat.rei;
 
 import me.guivnf.mods.windowedguis.client.window.DesktopScreen;
 import me.guivnf.mods.windowedguis.compat.ItemLists;
+import me.shedaniel.math.Point;
 import me.shedaniel.math.Rectangle;
+import me.shedaniel.rei.api.client.REIRuntime;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.screen.ExclusionZones;
 import me.shedaniel.rei.api.client.registry.screen.OverlayDecider;
@@ -24,9 +26,19 @@ public class WindowedGuisReiPlugin implements REIClientPlugin
             .toList());
     }
 
+    private static boolean isOverList(int x, int y)
+    {
+        REIRuntime runtime = REIRuntime.getInstance();
+        if (!runtime.isOverlayVisible() || ItemLists.isReiCovered()) return false;
+        Point point = new Point(x, y);
+        return runtime.getOverlay().map(overlay -> overlay.getEntryList().containsMouse(point)
+            || overlay.getFavoritesList().map(list -> list.getEntries().findAny().isPresent() && list.containsMouse(point)).orElse(false)).orElse(false);
+    }
+
     @Override
     public void registerScreens(ScreenRegistry registry)
     {
+        ItemLists.watch("rei", WindowedGuisReiPlugin::isOverList);
         registry.registerDecider(new OverlayDecider()
         {
             @Override

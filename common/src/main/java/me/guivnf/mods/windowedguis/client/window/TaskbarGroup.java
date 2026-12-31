@@ -46,4 +46,10 @@ final class TaskbarGroup
         return windows.stream().flatMap(window -> window.getTabs().stream()).map(Tab::status)
             .reduce(ContainerStatus.IDLE, ContainerStatus::merge);
     }
+
+    int tint()
+    {
+        int first = windows.get(0).activeTab().tintColor;
+        return windows.stream().allMatch(window -> window.activeTab().tintColor == first) ? first : Sprite.NO_TINT;
+    }
 }

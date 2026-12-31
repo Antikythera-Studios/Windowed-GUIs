@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 enum WindowButton
 {
-    OPTIONS, PIN, CLOSE, MINIMIZE;
+    OPTIONS, CLOSE, MINIMIZE;
 
     void draw(GuiGraphics gg, int x, int y, int size, boolean lit)
     {

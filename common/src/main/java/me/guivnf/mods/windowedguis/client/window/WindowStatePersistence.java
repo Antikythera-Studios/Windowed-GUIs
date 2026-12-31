@@ -7,20 +7,22 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.architectury.platform.Platform;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
-import me.guivnf.mods.windowedguis.compat.McCompat;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class WindowStatePersistence
 {
     private static final String FILE_NAME = "windows.json";
+    private static final int MAX_PLACES = 1000;
+    private static final int WHITE = 0xFFFFFFFF;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static volatile boolean dirty;
+    private static final Map<String, WindowState> STATES = new LinkedHashMap<>();
+    private static final Map<String, Integer> TAB_COLORS = new LinkedHashMap<>();
+    private static boolean dirty;
 
     private WindowStatePersistence() {}
 
@@ -29,127 +31,98 @@ public final class WindowStatePersistence
         return Platform.getConfigFolder().resolve("windowed-guis").resolve(FILE_NAME);
     }
 
-    public static void scheduleSave()
+    static WindowState state(String key)
+    {
+        return STATES.get(key);
+    }
+
+    static void setState(String key, WindowState state)
+    {
+        putLast(STATES, key, state);
+    }
+
+    static void forgetState(String key)
+    {
+        if (STATES.remove(key) != null) scheduleSave();
+    }
+
+    static int tabColor(String key)
+    {
+        return TAB_COLORS.getOrDefault(key, WHITE);
+    }
+
+    static void setTabColor(String key, int color)
+    {
+        putLast(TAB_COLORS, key, color == WHITE ? null : color);
+    }
+
+    private static <T> void putLast(Map<String, T> values, String key, T value)
+    {
+        values.remove(key);
+        if (value != null) values.put(key, value);
+        long places = values.keySet().stream().filter(SavedKey::isOnePlace).count();
+        if (places > MAX_PLACES) values.remove(values.keySet().stream().filter(SavedKey::isOnePlace).findFirst().orElseThrow());
+        scheduleSave();
+    }
+
+    static void scheduleSave()
     {
         dirty = true;
     }
 
-    public static void flushIfDirty()
+    static void flushIfDirty()
     {
         if (!dirty) return;
         dirty = false;
-        try { saveNow(); }
-        catch (Throwable t)
+        try
         {
-            WindowedGuisMod.LOGGER.warn("[WG] failed to save window states", t);
+            save();
         }
-    }
-
-    static String encodeKey(Object key)
-    {
-        if (key instanceof Class<?> c) return "class:" + c.getName();
-        if (key instanceof Item item)
+        catch (IOException e)
         {
-            return "item:" + McCompat.itemKey(item);
+            WindowedGuisMod.LOGGER.warn("Writing {} failed", file(), e);
         }
-        return null;
-    }
-
-    private static Object decodeKey(String s)
-    {
-        if (s == null) return null;
-        if (s.startsWith("class:"))
-        {
-            String fqcn = s.substring("class:".length());
-            try { return Class.forName(fqcn, false, WindowStatePersistence.class.getClassLoader()); }
-            catch (ClassNotFoundException | LinkageError e) { return null; }
-        }
-        if (s.startsWith("item:"))
-        {
-            String id = s.substring("item:".length());
-            ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null) return null;
-            return McCompat.itemFromKey(rl);
-        }
-        return null;
     }
 
     public static void load()
     {
-        Path f = file();
-        if (!Files.exists(f)) return;
+        if (!Files.exists(file())) return;
         try
         {
-            JsonObject root = JsonParser.parseString(Files.readString(f)).getAsJsonObject();
-            JsonObject states = root.has("states") ? root.getAsJsonObject("states") : null;
-            if (states != null)
+            JsonObject root = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
+            for (Map.Entry<String, JsonElement> saved : section(root, "states").entrySet())
             {
-                Map<Object, WindowManager.WindowState> dst = WindowManager.rawStates();
-                for (Map.Entry<String, JsonElement> e : states.entrySet())
-                {
-                    Object k = decodeKey(e.getKey());
-                    if (k == null) continue;
-                    JsonObject o = e.getValue().getAsJsonObject();
-                    int x = o.get("x").getAsInt();
-                    int y = o.get("y").getAsInt();
-                    float scale = o.get("scale").getAsFloat();
-                    boolean pinned = o.has("pinned") && o.get("pinned").getAsBoolean();
-                    int nubOffX = o.has("nubOffX") ? o.get("nubOffX").getAsInt() : 0;
-                    int nubOffY = o.has("nubOffY") ? o.get("nubOffY").getAsInt() : 0;
-                    dst.put(k, new WindowManager.WindowState(x, y, scale, pinned, nubOffX, nubOffY));
-                }
+                STATES.put(saved.getKey(), WindowState.read(saved.getValue().getAsJsonObject()));
             }
-            JsonObject colors = root.has("tabColors") ? root.getAsJsonObject("tabColors") : null;
-            if (colors != null)
+            for (Map.Entry<String, JsonElement> saved : section(root, "tabColors").entrySet())
             {
-                Map<Object, Integer> dst = WindowManager.rawTabColors();
-                for (Map.Entry<String, JsonElement> e : colors.entrySet())
-                {
-                    Object k = decodeKey(e.getKey());
-                    if (k == null) continue;
-                    dst.put(k, e.getValue().getAsInt());
-                }
+                TAB_COLORS.put(saved.getKey(), saved.getValue().getAsInt());
             }
-            WindowedGuisMod.debug("[WG] loaded window states from {}", f);
+            TrashDock.read(section(root, "trashSlot"));
         }
-        catch (Throwable t)
+        catch (IOException | RuntimeException e)
         {
-            WindowedGuisMod.LOGGER.warn("[WG] failed to load window states from {}", f, t);
+            WindowedGuisMod.LOGGER.warn("Reading {} failed", file(), e);
         }
     }
 
-    private static void saveNow() throws IOException
+    private static JsonObject section(JsonObject root, String name)
     {
-        JsonObject root = new JsonObject();
+        return root.has(name) ? root.getAsJsonObject(name) : new JsonObject();
+    }
 
+    private static void save() throws IOException
+    {
         JsonObject states = new JsonObject();
-        for (Map.Entry<Object, WindowManager.WindowState> e : WindowManager.rawStates().entrySet())
-        {
-            String k = encodeKey(e.getKey());
-            if (k == null) continue;
-            WindowManager.WindowState s = e.getValue();
-            JsonObject o = new JsonObject();
-            o.addProperty("x", s.x);
-            o.addProperty("y", s.y);
-            o.addProperty("scale", s.scale);
-            o.addProperty("pinned", s.pinned);
-            o.addProperty("nubOffX", s.nubOffX);
-            o.addProperty("nubOffY", s.nubOffY);
-            states.add(k, o);
-        }
-        root.add("states", states);
-
+        STATES.forEach((key, state) -> states.add(key, state.write()));
         JsonObject colors = new JsonObject();
-        for (Map.Entry<Object, Integer> e : WindowManager.rawTabColors().entrySet())
-        {
-            String k = encodeKey(e.getKey());
-            if (k == null) continue;
-            colors.addProperty(k, e.getValue());
-        }
-        root.add("tabColors", colors);
+        TAB_COLORS.forEach(colors::addProperty);
 
-        Path f = file();
-        Files.createDirectories(f.getParent());
-        Files.writeString(f, GSON.toJson(root));
+        JsonObject root = new JsonObject();
+        root.add("states", states);
+        root.add("tabColors", colors);
+        root.add("trashSlot", TrashDock.write());
+        Files.createDirectories(file().getParent());
+        Files.writeString(file(), GSON.toJson(root));
     }
 }

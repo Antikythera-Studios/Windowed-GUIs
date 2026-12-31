@@ -2,8 +2,8 @@ package me.guivnf.mods.windowedguis.client.window;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
-import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
 import me.guivnf.mods.windowedguis.config.ScreenBlacklist;
+import me.guivnf.mods.windowedguis.net.ServerVersion;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
 import me.guivnf.mods.windowedguis.server.MenuLink;
 import net.minecraft.client.Minecraft;
@@ -44,7 +44,6 @@ public final class WindowManager
     private static boolean renderingInWindow;
 
     private static boolean opening;
-    private static final Map<Object, WindowState> SAVED_STATES = new HashMap<>();
     private static final List<Window> HIDDEN = new ArrayList<>();
 
     private static final List<Window> MINIMIZED = new ArrayList<>();
@@ -119,48 +118,6 @@ public final class WindowManager
     }
 
     private WindowManager() {}
-
-    private static final Map<Object, Integer> TAB_COLORS = new HashMap<>();
-
-    public static int getTabColor(Object key)
-    {
-        if (key == null) return 0xFFFFFFFF;
-        Integer v = TAB_COLORS.get(key);
-        return v == null ? 0xFFFFFFFF : v;
-    }
-
-    public static void setTabColor(Object key, int color)
-    {
-        if (key == null) return;
-        if (color == 0xFFFFFFFF) TAB_COLORS.remove(key);
-        else TAB_COLORS.put(key, color);
-        WindowStatePersistence.scheduleSave();
-    }
-
-    static Map<Object, WindowState> rawStates() { return SAVED_STATES; }
-    static Map<Object, Integer> rawTabColors() { return TAB_COLORS; }
-
-    public static final class WindowState
-    {
-        public final int x;
-        public final int y;
-        public final float scale;
-        public final boolean pinned;
-
-        public final int nubOffX;
-        public final int nubOffY;
-
-        public WindowState(int x, int y, float scale, boolean pinned,
-                           int nubOffX, int nubOffY)
-        {
-            this.x = x;
-            this.y = y;
-            this.scale = scale;
-            this.pinned = pinned;
-            this.nubOffX = nubOffX;
-            this.nubOffY = nubOffY;
-        }
-    }
 
     public static boolean isRenderingInWindow() { return renderingInWindow; }
 
@@ -269,18 +226,6 @@ public final class WindowManager
         else MENU_ORIGINS.put(containerId, target);
     }
 
-    public static WindowState getSavedState(Object key)
-    {
-        return SAVED_STATES.get(key);
-    }
-
-    public static void saveState(Object key, int x, int y, float scale, boolean pinned,
-                                  int nubOffX, int nubOffY)
-    {
-        SAVED_STATES.put(key, new WindowState(x, y, scale, pinned, nubOffX, nubOffY));
-        WindowStatePersistence.scheduleSave();
-    }
-
     public static DesktopScreen getOrCreateDesktop()
     {
         if (desktop == null)
@@ -306,9 +251,19 @@ public final class WindowManager
         if (desktop != null) WindowPlacement.tidy(desktop.getWindows());
     }
 
-    public static void renderSearchResult(GuiGraphics gg, Slot slot)
+    public static void renderOverSlot(GuiGraphics gg, Slot slot)
     {
-        if (desktop != null && renderingInWindow) desktop.renderSearchResult(gg, slot);
+        if (desktop == null || !renderingInWindow) return;
+        LandingFlash.render(gg, slot);
+        desktop.renderSearchResult(gg, slot);
+    }
+
+    public static boolean refusesShiftClick(AbstractContainerMenu menu)
+    {
+        TabRef ref = findTab(tab -> tab.child.getMenu() == menu);
+        if (ref == null || !ref.window().isGuarded()) return false;
+        ref.window().refuse();
+        return true;
     }
 
     private static void watchTextures()
@@ -528,13 +483,16 @@ public final class WindowManager
         for (Window window : stale) window.dispose();
         Taskbar.forgetWindows();
         ShiftTarget.forget();
-        TrashSlotCompat.forgetInventory();
+        TrashDock.forgetWindows();
+        LandingFlash.forget();
+        ServerVersion.forget();
     }
 
     public static void tick(Minecraft mc)
     {
         checkOwner(mc);
         if (mc.player == null) return;
+        ServerVersion.tick();
         if (mc.screen != null)
         {
             hideSent = false;
@@ -591,8 +549,8 @@ public final class WindowManager
             for (int i = window.getTabs().size() - 1; i >= 0; i--)
             {
                 if (!type.isInstance(window.getTabs().get(i).child)) continue;
-                WindowState state = SAVED_STATES.get(type);
-                if (state != null) SAVED_STATES.put(twin, state);
+                WindowState state = WindowStatePersistence.state(SavedKey.of(type));
+                if (state != null) WindowStatePersistence.setState(SavedKey.of(twin), state);
                 window.discardTab(i);
             }
         }

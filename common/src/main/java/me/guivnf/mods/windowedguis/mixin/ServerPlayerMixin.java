@@ -34,6 +34,12 @@ public abstract class ServerPlayerMixin implements MenuSessionHolder
         return windowedguis$session;
     }
 
+    @Inject(method = "restoreFrom", at = @At("TAIL"))
+    private void windowedguis$keepVersion(ServerPlayer before, boolean alive, CallbackInfo ci)
+    {
+        windowedguis$menuSession().keepVersion(((MenuSessionHolder) before).windowedguis$menuSession());
+    }
+
     @Inject(method = "openMenu", at = @At("HEAD"))
     private void windowedguis$beginOpenMenu(MenuProvider provider, CallbackInfoReturnable<OptionalInt> cir)
     {

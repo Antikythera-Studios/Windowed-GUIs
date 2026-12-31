@@ -15,6 +15,8 @@ public final class WindowKeys
     static final KeyMapping SEARCH = key("search", GLFW.GLFW_KEY_H);
     static final KeyMapping TIDY = key("tidy", GLFW.GLFW_KEY_Y);
     static final KeyMapping PEEK = key("peek", GLFW.GLFW_KEY_Z);
+    static final KeyMapping DEPOSIT = key("deposit", GLFW.GLFW_KEY_G);
+    static final KeyMapping RESTOCK = key("restock", GLFW.GLFW_KEY_J);
 
     private WindowKeys() {}
 
@@ -25,7 +27,7 @@ public final class WindowKeys
 
     public static List<KeyMapping> all()
     {
-        return List.of(SEARCH, TIDY, PEEK);
+        return List.of(SEARCH, TIDY, PEEK, DEPOSIT, RESTOCK);
     }
 
     public static boolean isOwn(KeyMapping key)

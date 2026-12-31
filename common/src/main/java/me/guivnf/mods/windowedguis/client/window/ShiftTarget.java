@@ -5,9 +5,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.ResultContainer;
-import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 
 import java.util.List;
@@ -23,8 +20,13 @@ public final class ShiftTarget
 
     static boolean canBe(Window window)
     {
-        return !window.isCreativeWindow() && !window.activeTab().isPlayerInventory()
+        return isContainer(window)
             && window.getChild().getMenu().slots.stream().anyMatch(slot -> slot.container instanceof Inventory);
+    }
+
+    static boolean isContainer(Window window)
+    {
+        return !window.isCreativeWindow() && !window.activeTab().isPlayerInventory();
     }
 
     static boolean is(Window window)
@@ -35,6 +37,7 @@ public final class ShiftTarget
     static void toggle(Window window)
     {
         target = is(window) ? null : window.activeTab();
+        if (target != null) window.setGuarded(false);
     }
 
     static void forget(Tab tab)
@@ -69,7 +72,7 @@ public final class ShiftTarget
         AbstractContainerMenu to = target.child.getMenu();
         if (from == to || !from.getCarried().isEmpty() || slotId < 0 || slotId >= from.slots.size()) return false;
         Slot slot = from.getSlot(slotId);
-        if (!slot.hasItem() || !slot.mayPickup(player) || makesManyAtOnce(from, slot)) return false;
+        if (!slot.hasItem() || !slot.mayPickup(player) || Transfers.makesManyAtOnce(from, slot)) return false;
 
         moving = true;
         try
@@ -83,17 +86,11 @@ public final class ShiftTarget
         }
     }
 
-    private static boolean makesManyAtOnce(AbstractContainerMenu menu, Slot slot)
-    {
-        return slot instanceof ResultSlot || slot.container instanceof ResultContainer
-            || menu instanceof MerchantMenu && !(slot.container instanceof Inventory);
-    }
-
     private static boolean moveFromInventory(Slot slot, AbstractContainerMenu to)
     {
-        Slot same = inventorySlot(to, slot.getContainerSlot());
+        Slot same = Transfers.inventorySlot(to, slot.getContainerSlot());
         if (same == null) return false;
-        click(to, same, ClickType.QUICK_MOVE);
+        Transfers.click(to, same, ClickType.QUICK_MOVE);
         return true;
     }
 
@@ -101,15 +98,15 @@ public final class ShiftTarget
     {
         int free = freeInventorySlot(player, from, to);
         if (free < 0) return false;
-        Slot stop = inventorySlot(from, free);
+        Slot stop = Transfers.inventorySlot(from, free);
         boolean returnable = slot.mayPlace(slot.getItem());
-        click(from, slot, ClickType.PICKUP);
-        click(from, stop, ClickType.PICKUP);
-        click(to, inventorySlot(to, free), ClickType.QUICK_MOVE);
+        Transfers.click(from, slot, ClickType.PICKUP);
+        Transfers.click(from, stop, ClickType.PICKUP);
+        Transfers.click(to, Transfers.inventorySlot(to, free), ClickType.QUICK_MOVE);
         if (!returnable || !stop.hasItem()) return true;
-        click(from, stop, ClickType.PICKUP);
-        click(from, slot, ClickType.PICKUP);
-        if (!from.getCarried().isEmpty()) click(from, stop, ClickType.PICKUP);
+        Transfers.click(from, stop, ClickType.PICKUP);
+        Transfers.click(from, slot, ClickType.PICKUP);
+        if (!from.getCarried().isEmpty()) Transfers.click(from, stop, ClickType.PICKUP);
         return true;
     }
 
@@ -118,25 +115,9 @@ public final class ShiftTarget
         List<?> items = player.getInventory().items;
         for (int i = items.size() - 1; i >= 0; i--)
         {
-            Slot slot = player.getInventory().getItem(i).isEmpty() ? inventorySlot(from, i) : null;
-            if (slot != null && !slot.hasItem() && inventorySlot(to, i) != null) return i;
+            Slot slot = player.getInventory().getItem(i).isEmpty() ? Transfers.inventorySlot(from, i) : null;
+            if (slot != null && !slot.hasItem() && Transfers.inventorySlot(to, i) != null) return i;
         }
         return -1;
-    }
-
-    private static Slot inventorySlot(AbstractContainerMenu menu, int index)
-    {
-        for (Slot slot : menu.slots)
-        {
-            if (slot.container instanceof Inventory && slot.getContainerSlot() == index && slot.isActive()) return slot;
-        }
-        return null;
-    }
-
-    private static void click(AbstractContainerMenu menu, Slot slot, ClickType type)
-    {
-        Minecraft mc = Minecraft.getInstance();
-        WindowManager.activate(menu);
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, 0, type, mc.player);
     }
 }

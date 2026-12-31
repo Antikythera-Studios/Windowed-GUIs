@@ -30,11 +30,15 @@ public final class WindowedGuisJeiPlugin implements IModPlugin
     public void onRuntimeAvailable(IJeiRuntime runtime)
     {
         ItemLists.setJeiShown(runtime.getIngredientListOverlay()::isListDisplayed);
+        ItemLists.watchOverlay("jei", runtime.getIngredientListOverlay());
+        ItemLists.watchOverlay("jei_bookmarks", runtime.getBookmarkOverlay());
     }
 
     @Override
     public void onRuntimeUnavailable()
     {
         ItemLists.setJeiShown(() -> false);
+        ItemLists.unwatch("jei");
+        ItemLists.unwatch("jei_bookmarks");
     }
 }

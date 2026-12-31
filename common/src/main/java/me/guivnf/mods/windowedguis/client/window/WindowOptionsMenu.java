@@ -1,37 +1,61 @@
 package me.guivnf.mods.windowedguis.client.window;
 
-import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import org.joml.Vector2i;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 final class WindowOptionsMenu
 {
-    private static final int WIDTH = 136;
-    private static final int PAD = 6;
-    private static final int ROW_H = 14;
-    private static final int LABEL_W = 24;
-    private static final int VALUE_W = 24;
-    private static final int NUDGE_LABEL_W = 38;
-    private static final int ARROW_SIZE = 11;
-    private static final int LOCK_ROW = 1;
-    private static final int TARGET_ROW = 2;
-    private static final int CHROME_ROW = 3;
-    private static final int COLOR_ROW = 4;
-    private static final int RESET_ROW = 5;
-    private static final int TRASH_ROW = 6;
-    private static final int ICON_SIZE = 10;
+    private static final int WIDTH = 150;
+    private static final int PAD = 7;
+    private static final int ROW_HEIGHT = 14;
+    private static final int SEPARATOR_HEIGHT = 6;
+    private static final int TEXT_GAP = 4;
+    private static final int VALUE_WIDTH = 30;
+    private static final int HINT_WIDTH = 150;
+    private static final int HINT_GAP = 6;
     private static final int NOTHING = -1;
-    private static final int UNLIT = 0xFF8C8C8C;
     private static final int[] TAB_COLORS = {
         Sprite.NO_TINT, 0xFFFF6868, 0xFFFFA040, 0xFFFFE040, 0xFF80E060, 0xFF40C0E0, 0xFF6580FF, 0xFFC066E0
     };
-    private static final int[] STEP_X = {-1, 1, 0, 0};
-    private static final int[] STEP_Y = {0, 0, -1, 1};
+
+    private enum Row
+    {
+        SIZE, SETTINGS_END, LOCK, GUARD, TARGET, TRASH, LOCK_TRASH, SWITCHES_END, COLORS, RESET;
+
+        int height()
+        {
+            return isSeparator() ? SEPARATOR_HEIGHT : ROW_HEIGHT;
+        }
+
+        boolean isSeparator()
+        {
+            return this == SETTINGS_END || this == SWITCHES_END;
+        }
+
+        boolean isSwitch()
+        {
+            return ordinal() >= LOCK.ordinal() && ordinal() <= LOCK_TRASH.ordinal();
+        }
+
+        Component text()
+        {
+            return Component.translatable("windowedguis.window." + name().toLowerCase(Locale.ROOT));
+        }
+
+        Component hint()
+        {
+            return Component.translatable("windowedguis.window." + name().toLowerCase(Locale.ROOT) + ".hint");
+        }
+    }
 
     private final Window window;
     private boolean open;
@@ -56,12 +80,8 @@ final class WindowOptionsMenu
             close();
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        int maxX = mc.getWindow().getGuiScaledWidth() - WIDTH - 1;
-        int maxY = mc.getWindow().getGuiScaledHeight() - height() - 1;
-        int below = window.y() + Math.round((Window.BTN_MARGIN + Window.BTN) * window.scale()) + 2;
-        offsetX = Math.max(1, Math.min(maxX, window.optionsBtnX())) - window.x();
-        offsetY = Math.max(1, Math.min(maxY, below)) - window.y();
+        offsetX = window.optionsBtnX() - window.x();
+        offsetY = window.buttonsBottom() + 1 - window.y();
         open = true;
     }
 
@@ -80,13 +100,106 @@ final class WindowOptionsMenu
 
     boolean slideTo(double mx)
     {
-        if (sliding) window.setScale(scaleAt((mx - sliderX()) / sliderW()));
+        Area track = track();
+        if (sliding) window.setScale(scaleAt((mx - track.x()) / track.width()));
         return sliding;
+    }
+
+    private boolean isAvailable(Row row)
+    {
+        return switch (row)
+        {
+            case GUARD -> ShiftTarget.isContainer(window);
+            case TARGET -> ShiftTarget.canBe(window);
+            case TRASH -> TrashDock.canAttach(window);
+            case LOCK_TRASH -> TrashDock.isAttached(window);
+            default -> true;
+        };
+    }
+
+    private boolean isOn(Row row)
+    {
+        return switch (row)
+        {
+            case LOCK -> window.isPinned();
+            case GUARD -> window.isGuarded();
+            case TARGET -> ShiftTarget.is(window);
+            case TRASH -> TrashDock.isAttached(window);
+            case LOCK_TRASH -> TrashDock.isLocked();
+            default -> false;
+        };
+    }
+
+    private void use(Row row, double mx, double my)
+    {
+        switch (row)
+        {
+            case SIZE ->
+            {
+                sliding = track().grown(3).contains(mx, my);
+                slideTo(mx);
+            }
+            case LOCK -> window.togglePinned();
+            case GUARD -> window.setGuarded(!window.isGuarded());
+            case TARGET -> ShiftTarget.toggle(window);
+            case TRASH -> TrashDock.toggle(window);
+            case LOCK_TRASH -> TrashDock.toggleLocked();
+            case COLORS -> chooseColor(colorAt(mx, my));
+            case RESET ->
+            {
+                window.resetToDefault();
+                close();
+            }
+            default -> {}
+        }
+    }
+
+    private void chooseColor(int index)
+    {
+        if (index != NOTHING) window.activeTab().paint(TAB_COLORS[index]);
+    }
+
+    private List<Row> rows()
+    {
+        List<Row> rows = new ArrayList<>();
+        for (Row row : Row.values()) if (isAvailable(row)) rows.add(row);
+        return rows;
+    }
+
+    private int height()
+    {
+        return 2 * PAD + rows().stream().mapToInt(Row::height).sum() - 1;
+    }
+
+    private Area area()
+    {
+        Area space = Taskbar.workArea();
+        int height = height();
+        return new Area(Mth.clamp(window.x() + offsetX, space.x() + 1, Math.max(space.x() + 1, space.right() - WIDTH - 1)),
+            Mth.clamp(window.y() + offsetY, space.y() + 1, Math.max(space.y() + 1, space.bottom() - height - 1)), WIDTH, height);
+    }
+
+    private Area areaOf(Row wanted)
+    {
+        Area menu = area();
+        int y = menu.y() + PAD;
+        for (Row row : rows())
+        {
+            if (row == wanted) return new Area(menu.x() + PAD, y, WIDTH - 2 * PAD, row.height() - 1);
+            y += row.height();
+        }
+        return new Area(0, 0, 0, 0);
+    }
+
+    private Row rowAt(double mx, double my)
+    {
+        for (Row row : rows()) if (!row.isSeparator() && areaOf(row).contains(mx, my)) return row;
+        return null;
     }
 
     boolean contains(double mx, double my)
     {
-        return open && new Area(left(), top(), WIDTH, height()).contains(mx, my);
+        return open && area().contains(mx, my);
     }
 
     boolean mouseClicked(double mx, double my)
@@ -97,31 +210,8 @@ final class WindowOptionsMenu
             if (!window.hitOptionsBtn(mx, my)) close();
             return false;
         }
-
-        int chromeArrow = arrowAt(mx, my, CHROME_ROW);
-        int trashArrow = hasTrashRow() ? arrowAt(mx, my, TRASH_ROW) : NOTHING;
-        int color = colorAt(mx, my);
-        if (isOverSlider(mx, my))
-        {
-            sliding = true;
-            slideTo(mx);
-            window.saveState();
-        }
-        else if (rowArea(LOCK_ROW).contains(mx, my)) window.togglePinned();
-        else if (rowArea(TARGET_ROW).contains(mx, my) && ShiftTarget.canBe(window)) ShiftTarget.toggle(window);
-        else if (rowArea(RESET_ROW).contains(mx, my))
-        {
-            window.resetToDefault();
-            close();
-        }
-        else if (chromeArrow != NOTHING) window.nudgeChrome(STEP_X[chromeArrow], STEP_Y[chromeArrow]);
-        else if (trashArrow != NOTHING) TrashSlotCompat.nudgeSlot(STEP_X[trashArrow], STEP_Y[trashArrow]);
-        else if (color != NOTHING)
-        {
-            Tab tab = window.activeTab();
-            tab.tintColor = TAB_COLORS[color];
-            WindowManager.setTabColor(tab.stateKey, tab.tintColor);
-        }
+        Row row = rowAt(mx, my);
+        if (row != null) use(row, mx, my);
         return true;
     }
 
@@ -131,61 +221,46 @@ final class WindowOptionsMenu
         Font font = Minecraft.getInstance().font;
         gg.pose().pushPose();
         gg.pose().translate(0.0, 0.0, 400.0);
-        Sprite.PANEL.draw(gg, new Area(left(), top(), WIDTH, height()));
-
-        renderSlider(gg, font, mouseX, mouseY);
-        Area lock = rowArea(LOCK_ROW);
-        if (lock.contains(mouseX, mouseY)) Sprite.ROW.draw(gg, lock);
-        WindowButton.PIN.draw(gg, lock.x() + 2, lock.y() + 2, Window.BTN, window.isPinned());
-        renderToggle(gg, font, lock, window.isPinned() ? "locked" : "lock", true);
-        renderTarget(gg, font, mouseX, mouseY);
-        renderNudgeRow(gg, font, CHROME_ROW, "chrome",
-            window.chromeOffsetX() + "," + window.chromeOffsetY(), mouseX, mouseY);
-        renderColors(gg, mouseX, mouseY);
-        renderReset(gg, font, mouseX, mouseY);
-        if (hasTrashRow())
+        Sprite.PANEL.draw(gg, area());
+        Row hovered = rowAt(mouseX, mouseY);
+        for (Row row : rows())
         {
-            int[] offset = TrashSlotCompat.readSlotOffset();
-            String value = offset == null ? text("no_inventory").getString() : offset[0] + "," + offset[1];
-            renderNudgeRow(gg, font, TRASH_ROW, "trash", value, mouseX, mouseY);
+            Area area = areaOf(row);
+            if (row.isSeparator()) renderSeparator(gg, area);
+            else if (row.isSwitch()) renderSwitch(gg, font, row, area, row == hovered);
+            else if (row == Row.SIZE) renderSlider(gg, font, area, mouseX, mouseY);
+            else if (row == Row.COLORS) renderColors(gg, mouseX, mouseY);
+            else renderReset(gg, font, area, row == hovered);
         }
         gg.pose().popPose();
     }
 
-    private void renderSlider(GuiGraphics gg, Font font, int mouseX, int mouseY)
+    private static void renderSeparator(GuiGraphics gg, Area area)
     {
-        int textY = rowY(0) + 3;
-        int thumb = sliderX() + Math.round(positionOf(window.scale()) * (sliderW() - Sprite.SLIDER_THUMB.width));
-        String value = String.format(Locale.ROOT, "%.1fx", window.scale());
-        drawFitting(gg, font, text("size"), left() + PAD + 1, textY, LABEL_W);
-        Sprite.SLIDER_TRACK.draw(gg, new Area(sliderX(), sliderY(), sliderW(), Sprite.SLIDER_TRACK.height));
-        Sprite.SLIDER_THUMB.draw(gg, thumb, rowY(0) + 2, 0, sliding || isOverSlider(mouseX, mouseY) ? 1 : 0);
-        gg.drawString(font, value, left() + WIDTH - PAD - font.width(value), textY, GuiColors.TEXT.argb(), false);
+        Sprite.SEPARATOR.draw(gg, area.x(), area.y() + 1, area.width(), Sprite.SEPARATOR.height, 0, 0, Sprite.NO_TINT);
     }
 
-    private void renderTarget(GuiGraphics gg, Font font, int mouseX, int mouseY)
+    private void renderSwitch(GuiGraphics gg, Font font, Row row, Area area, boolean hovered)
     {
-        Area row = rowArea(TARGET_ROW);
-        boolean possible = ShiftTarget.canBe(window);
-        if (possible && row.contains(mouseX, mouseY)) Sprite.ROW.draw(gg, row);
-        Sprite.TARGET.draw(gg, row.x() + 1, row.y() + 1, ICON_SIZE + 1, ICON_SIZE + 1, 0, 0,
-            ShiftTarget.is(window) ? Sprite.NO_TINT : UNLIT);
-        renderToggle(gg, font, row, ShiftTarget.is(window) ? "is_target" : "target", possible);
+        boolean on = isOn(row);
+        if (hovered) Sprite.ROW.draw(gg, area);
+        Sprite.MENU_ICONS.draw(gg, area.x() + 2, area.y() + 2, row == Row.LOCK_TRASH ? 0 : row.ordinal() - Row.LOCK.ordinal(), on ? 1 : 0);
+        int right = area.right() - Sprite.SWITCH.width - 2;
+        Sprite.SWITCH.draw(gg, right, area.y() + 2, hovered ? 1 : 0, on ? 1 : 0);
+        int textX = area.x() + 2 + Sprite.MENU_ICONS.width + TEXT_GAP;
+        drawFitting(gg, font, row.text(), textX, area.y() + 3, right - 2 - textX);
     }
 
-    private void renderToggle(GuiGraphics gg, Font font, Area row, String label, boolean enabled)
+    private void renderSlider(GuiGraphics gg, Font font, Area area, int mouseX, int mouseY)
     {
-        int textX = row.x() + ICON_SIZE + 5;
-        String fitted = font.plainSubstrByWidth(text(label).getString(), row.right() - textX);
-        gg.drawString(font, fitted, textX, row.y() + 3, (enabled ? GuiColors.TEXT : GuiColors.TEXT_DIMMED).argb(), false);
-    }
-
-    private void renderReset(GuiGraphics gg, Font font, int mouseX, int mouseY)
-    {
-        Area button = rowArea(RESET_ROW);
-        String label = font.plainSubstrByWidth(text("clear").getString(), button.width() - 4);
-        Sprite.BUTTON.draw(gg, button, button.contains(mouseX, mouseY) ? 2 : 1);
-        gg.drawString(font, label, button.x() + (button.width() - font.width(label)) / 2, button.y() + 3, GuiColors.TEXT_ON_BUTTON.argb(), true);
+        Area track = track();
+        int thumb = track.x() + Math.round(positionOf(window.scale()) * (track.width() - Sprite.SLIDER_THUMB.width));
+        boolean lit = sliding || track.grown(3).contains(mouseX, mouseY);
+        String value = Math.round(window.scale() * 100) + "%";
+        drawFitting(gg, font, Row.SIZE.text(), area.x() + 2, area.y() + 3, track.x() - area.x() - 4);
+        Sprite.SLIDER_TRACK.draw(gg, track);
+        Sprite.SLIDER_THUMB.draw(gg, thumb, area.y() + 2, 0, lit ? 1 : 0);
+        gg.drawString(font, value, area.right() - 1 - font.width(value), area.y() + 3, GuiColors.TEXT.argb(), false);
     }
 
     private void renderColors(GuiGraphics gg, int mouseX, int mouseY)
@@ -201,54 +276,48 @@ final class WindowOptionsMenu
         }
     }
 
-    private void renderNudgeRow(GuiGraphics gg, Font font, int row, String label, String value, int mouseX, int mouseY)
+    private static void renderReset(GuiGraphics gg, Font font, Area area, boolean hovered)
     {
-        int textY = rowY(row) + 3;
-        int hovered = arrowAt(mouseX, mouseY, row);
-        drawFitting(gg, font, text(label), left() + PAD + 1, textY, NUDGE_LABEL_W);
-        for (int i = 0; i < STEP_X.length; i++)
-        {
-            Area arrow = arrowArea(i, row);
-            Sprite.BUTTON.draw(gg, arrow, i == hovered ? 2 : 1);
-            Sprite.ARROWS.draw(gg, arrow.x() + 2, arrow.y() + 2, i, 0);
-        }
-        gg.drawString(font, value, left() + WIDTH - PAD - font.width(value), textY, GuiColors.TEXT.argb(), false);
+        String label = font.plainSubstrByWidth(Row.RESET.text().getString(), area.width() - 4);
+        Sprite.BUTTON.draw(gg, area, hovered ? 2 : 1);
+        gg.drawString(font, label, area.x() + (area.width() - font.width(label)) / 2, area.y() + 3, GuiColors.TEXT_ON_BUTTON.argb(), true);
     }
 
     private static void drawFitting(GuiGraphics gg, Font font, Component text, int x, int y, int width)
     {
-        gg.drawString(font, font.plainSubstrByWidth(text.getString(), width), x, y, GuiColors.TEXT.argb(), false);
+        gg.drawString(font, TaskbarList.fit(font, text.getString(), width), x, y, GuiColors.TEXT.argb(), false);
     }
 
-    private static Component text(String name)
+    boolean renderTooltip(GuiGraphics gg, int mouseX, int mouseY)
     {
-        return Component.translatable("windowedguis.window." + name);
+        if (!contains(mouseX, mouseY)) return false;
+        Row row = rowAt(mouseX, mouseY);
+        if (row == null || !row.isSwitch()) return true;
+        Font font = Minecraft.getInstance().font;
+        List<FormattedCharSequence> lines = font.split(row.hint(), HINT_WIDTH);
+        Area menu = area();
+        int y = areaOf(row).y();
+        gg.renderTooltip(font, lines, (screenWidth, screenHeight, x, ignored, width, height) ->
+        {
+            int right = menu.right() + HINT_GAP;
+            int side = right + width + HINT_GAP <= screenWidth ? right : Math.max(HINT_GAP, menu.x() - HINT_GAP - width);
+            return new Vector2i(side, Mth.clamp(y + 2, HINT_GAP, Math.max(HINT_GAP, screenHeight - height - HINT_GAP)));
+        }, mouseX, mouseY);
+        return true;
     }
 
-    private boolean hasTrashRow()
+    private Area track()
     {
-        return window.getChild() instanceof InventoryScreen && TrashSlotCompat.isPresent();
+        Area row = areaOf(Row.SIZE);
+        int label = Math.min(40, Minecraft.getInstance().font.width(Row.SIZE.text()) + 6);
+        return new Area(row.x() + label, row.y() + 5, row.width() - label - VALUE_WIDTH, Sprite.SLIDER_TRACK.height);
     }
-
-    private int left() { return window.x() + offsetX; }
-    private int top() { return window.y() + offsetY; }
-    private int height() { return 2 * PAD + (hasTrashRow() ? TRASH_ROW + 1 : TRASH_ROW) * ROW_H; }
-    private int rowY(int row) { return top() + PAD + row * ROW_H; }
-    private Area rowArea(int row) { return new Area(left() + PAD, rowY(row), WIDTH - 2 * PAD, ROW_H - 1); }
-    private int sliderX() { return left() + PAD + LABEL_W; }
-    private int sliderY() { return rowY(0) + 5; }
-    private int sliderW() { return WIDTH - 2 * PAD - LABEL_W - VALUE_W; }
-    private Area arrowArea(int arrow, int row) { return new Area(left() + PAD + NUDGE_LABEL_W + arrow * ARROW_SIZE, rowY(row) + 1, ARROW_SIZE, ARROW_SIZE); }
 
     private Area colorArea(int color)
     {
-        int stride = (WIDTH - 2 * PAD - Sprite.SWATCH_FRAME.width) / (TAB_COLORS.length - 1);
-        return new Area(left() + PAD + color * stride, rowY(COLOR_ROW) + 1, Sprite.SWATCH_FRAME.width, Sprite.SWATCH_FRAME.height);
-    }
-
-    private boolean isOverSlider(double mx, double my)
-    {
-        return new Area(sliderX() - 2, rowY(0), sliderW() + 4, ROW_H - 1).contains(mx, my);
+        Area row = areaOf(Row.COLORS);
+        int stride = (row.width() - Sprite.SWATCH_FRAME.width) / (TAB_COLORS.length - 1);
+        return new Area(row.x() + color * stride, row.y(), Sprite.SWATCH_FRAME.width, Sprite.SWATCH_FRAME.height);
     }
 
     private int colorAt(double mx, double my)
@@ -257,17 +326,11 @@ final class WindowOptionsMenu
         return NOTHING;
     }
 
-    private int arrowAt(double mx, double my, int row)
-    {
-        for (int i = 0; i < STEP_X.length; i++) if (arrowArea(i, row).contains(mx, my)) return i;
-        return NOTHING;
-    }
-
     private static float scaleAt(double position)
     {
         float t = (float) Math.max(0.0, Math.min(1.0, position));
-        if (t <= 0.5f) return Window.MIN_SCALE + t * 2f * (1f - Window.MIN_SCALE);
-        return 1f + (t - 0.5f) * 2f * (Window.MAX_SCALE - 1f);
+        float scale = t <= 0.5f ? Window.MIN_SCALE + t * 2f * (1f - Window.MIN_SCALE) : 1f + (t - 0.5f) * 2f * (Window.MAX_SCALE - 1f);
+        return Math.round(scale * 20f) / 20f;
     }
 
     private static float positionOf(float scale)

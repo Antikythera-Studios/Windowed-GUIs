@@ -52,6 +52,12 @@ final class TaskbarList
         return NONE;
     }
 
+    static Window windowAt(TaskbarGroup group, double mx, double my)
+    {
+        int index = rowAt(group, mx, my);
+        return index == NONE ? null : group.windows.get(index);
+    }
+
     static void render(GuiGraphics gg, TaskbarGroup group, int mouseX, int mouseY)
     {
         Area list = area(group);
@@ -64,7 +70,8 @@ final class TaskbarList
 
     private static void renderRow(GuiGraphics gg, Window window, Area row, boolean hovered, int mouseX, int mouseY)
     {
-        if (hovered) Sprite.ROW.draw(gg, row);
+        int tint = window.activeTab().tintColor;
+        if (hovered || tint != Sprite.NO_TINT) Sprite.ROW.draw(gg, row.x(), row.y(), row.width(), row.height(), 0, 0, tint);
         int iconSize = row.height() - 2;
         window.renderTaskbarIcon(gg, row.x() + 1, row.y() + 1, iconSize);
 

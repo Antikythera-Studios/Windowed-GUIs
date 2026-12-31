@@ -1,6 +1,7 @@
 package me.guivnf.mods.windowedguis.net;
 
 import dev.architectury.networking.NetworkManager;
+import dev.architectury.platform.Platform;
 import io.netty.buffer.Unpooled;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
 import me.guivnf.mods.windowedguis.client.window.ScreenContext;
@@ -26,6 +27,9 @@ public final class WindowedGuisNet
     public static final ResourceLocation MENU_CONTEXT = id("menu_context");
     public static final ResourceLocation MENU_ORIGIN = id("menu_origin");
 
+    public static final ResourceLocation VERSION = id("version");
+    static final int PROTOCOL = 1;
+
     private WindowedGuisNet() {}
 
     private static ResourceLocation id(String path)
@@ -43,10 +47,23 @@ public final class WindowedGuisNet
                 if (player.getAbilities().instabuild) MenuSession.of(player).setCreativeCursor(stack);
             });
         });
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, VERSION, (buf, context) ->
+        {
+            int protocol = buf.readVarInt();
+            onServer(context, player ->
+            {
+                MenuSession.of(player).setSameVersion(protocol == PROTOCOL);
+                NetworkManager.sendToPlayer(player, VERSION, versionMessage());
+            });
+        });
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, SET_FOCUS, (buf, context) ->
         {
             int containerId = buf.readVarInt();
-            onServer(context, player -> MenuSession.of(player).focus(containerId));
+            onServer(context, player ->
+            {
+                if (NetworkManager.canPlayerReceive(player, VERSION)) MenuSession.of(player).focus(containerId);
+                else MenuSession.of(player).warnOldClient();
+            });
         });
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, INTERACTION, (buf, context) ->
         {
@@ -72,6 +89,12 @@ public final class WindowedGuisNet
     {
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, MENU_CONTEXT, (buf, context) ->
             ScreenContext.announce(buf.readVarInt()));
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, VERSION, (buf, context) ->
+        {
+            int protocol = buf.readVarInt();
+            String version = buf.readUtf();
+            context.queue(() -> ServerVersion.receive(protocol, version));
+        });
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, MENU_ORIGIN, (buf, context) ->
         {
             int containerId = buf.readVarInt();
@@ -82,8 +105,20 @@ public final class WindowedGuisNet
 
     public static boolean isClientSupported(ServerPlayer player)
     {
-        return NetworkManager.canPlayerReceive(player, MENU_ORIGIN)
-            || NetworkManager.canPlayerReceive(player, INTERACTION);
+        return NetworkManager.canPlayerReceive(player, VERSION) && MenuSession.of(player).isSameVersion();
+    }
+
+    static String ownVersion()
+    {
+        return Platform.getMod(WindowedGuisMod.MOD_ID).getVersion();
+    }
+
+    private static FriendlyByteBuf versionMessage()
+    {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeVarInt(PROTOCOL);
+        buf.writeUtf(ownVersion());
+        return buf;
     }
 
     public static void sendMenuContext(ServerPlayer player, int containerId)
@@ -111,7 +146,19 @@ public final class WindowedGuisNet
 
     public static boolean isServerSupported()
     {
-        return NetworkManager.canServerReceive(INTERACTION);
+        return NetworkManager.canServerReceive(VERSION) && !ServerVersion.isDifferent();
+    }
+
+    static boolean isServerOutdated()
+    {
+        return NetworkManager.canServerReceive(SET_FOCUS) && !NetworkManager.canServerReceive(VERSION);
+    }
+
+    static boolean sendVersion()
+    {
+        if (!NetworkManager.canServerReceive(VERSION)) return false;
+        NetworkManager.sendToServer(VERSION, versionMessage());
+        return true;
     }
 
     private static void send(ResourceLocation channel, Consumer<FriendlyByteBuf> writer)

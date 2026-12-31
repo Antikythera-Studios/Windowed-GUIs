@@ -25,11 +25,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Keys to search, tidy up windows and peek behind them
   - A button in the settings that copies debug information for bug reports
   - A small API for other mods
+  - The trash slot of TrashSlot can be dragged along the edges of a window and onto any other window, which remembers its spot
+  - The window buttons can be dragged along the window by the menu button
+  - Each chest and machine remembers its own window position, size, color and locks, also after closing the game
+  - Buttons and keys to deposit matching items into open windows and to refill the hotbar from them
+  - A held stack can be dropped on a taskbar icon, also when the window is minimized
+  - A window can be locked against shift-clicks
+  - A short flash on the slot where a shift-clicked item lands
+  - A message that tells which side to update when the server and the player have different versions of the mod
 
 ### Changed
   - The taskbar, the window menu and every other part of the interface have a new look that follows the vanilla one
   - Everything the mod draws is a texture that resource packs can replace, and text colors are in `colors.json`
-  - New windows open next to the ones already on screen instead of on top of them
+  - New windows open next to the ones already on screen instead of on top of them, and keep off the item list of JEI, REI and EMI when there is room
+  - The window menu has a size slider with steps, labeled switches with explanations and a reset button, and no longer has arrows for nudging buttons and the trash slot
+  - Window colors also show on the window buttons and the taskbar
   - A window near the left edge moves aside while its recipe book is open, and returns when the book closes
   - All open containers now share one server-side session with a single cursor and a single sync state, replacing the previous per-window tracking
   - Mods are supported through the regular container pipeline; the dedicated Sophisticated Core, FTB Library and Dark Mode Everywhere code is gone

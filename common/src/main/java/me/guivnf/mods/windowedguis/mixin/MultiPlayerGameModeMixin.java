@@ -1,5 +1,6 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.client.window.LandingFlash;
 import me.guivnf.mods.windowedguis.client.window.ShiftTarget;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import me.guivnf.mods.windowedguis.net.WindowedGuisNet;
@@ -95,7 +96,8 @@ public abstract class MultiPlayerGameModeMixin
             ci.cancel();
             return;
         }
-        if (ShiftTarget.redirect(slotId, type))
+        if (type == ClickType.QUICK_MOVE && WindowManager.refusesShiftClick(player.containerMenu)
+            || ShiftTarget.redirect(slotId, type))
         {
             ci.cancel();
             return;
@@ -104,5 +106,13 @@ public abstract class MultiPlayerGameModeMixin
         {
             WindowedGuisNet.sendSetCarried(player.containerMenu.getCarried());
         }
+        LandingFlash.beforeClick(player.containerMenu, type);
+    }
+
+    @Inject(method = "handleInventoryMouseClick", at = @At("RETURN"))
+    private void windowedguis$afterMouseClick(int containerId, int slotId, int button,
+                                               ClickType type, Player player, CallbackInfo ci)
+    {
+        LandingFlash.afterClick();
     }
 }

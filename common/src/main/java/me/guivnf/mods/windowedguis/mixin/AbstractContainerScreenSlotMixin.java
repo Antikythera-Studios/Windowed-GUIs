@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class AbstractContainerScreenSlotMixin
 {
     @Inject(method = "renderSlot", at = @At("TAIL"))
-    private void windowedguis$renderSearchResult(GuiGraphics gg, Slot slot, CallbackInfo ci)
+    private void windowedguis$renderOverSlot(GuiGraphics gg, Slot slot, CallbackInfo ci)
     {
-        WindowManager.renderSearchResult(gg, slot);
+        WindowManager.renderOverSlot(gg, slot);
     }
 }
