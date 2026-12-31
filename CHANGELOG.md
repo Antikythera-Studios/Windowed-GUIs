@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The "Auto-close Distance" option; each container's own range check decides when it closes
 
 ### Fixed
+  - An item taken from the hotbar in the creative inventory could stay behind on the server when other windows had changed that slot
   - Items disappearing, duplicating or turning into ghost items when moved between windows
   - Items on the cursor and in crafting grids being lost when the server stops while players are online
   - The previous world staying in memory after leaving it with windows open
