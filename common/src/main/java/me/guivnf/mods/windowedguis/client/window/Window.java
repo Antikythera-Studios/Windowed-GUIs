@@ -688,6 +688,7 @@ public class Window
             renderTabStrip(gg, mouseX, mouseY);
         }
 
+        gg.flush();
         org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.translate(contentX(), contentY(), 0.0f);
@@ -1402,6 +1403,7 @@ public class Window
     public void renderTooltipOnly(GuiGraphics gg, int mouseX, int mouseY)
     {
         if (!initialized || closed) return;
+        gg.flush();
         org.joml.Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.translate(contentX(), contentY(), 0.0f);

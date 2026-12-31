@@ -181,6 +181,7 @@ public class DesktopScreen extends Screen
 
     public void renderWindowLayer(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
+        gg.flush();
         com.mojang.blaze3d.systems.RenderSystem.clear(
             org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
             Minecraft.ON_OSX);

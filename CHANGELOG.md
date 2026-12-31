@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## Unreleased
+
+### Fixed
+  - The text of JEI tooltips appearing far away from the tooltip, or not at all
+
 ## 21.1.0 - 2026-09-10
 
 ### Added
