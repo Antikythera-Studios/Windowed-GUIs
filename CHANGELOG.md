@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
   - The taskbar, the window menu and every other part of the interface have a new look that follows the vanilla one
   - Everything the mod draws is a texture that resource packs can replace, and text colors are in `colors.json`
-  - New windows open next to the ones already on screen instead of on top of them, and keep off the item list of JEI, REI and EMI when there is room
+  - New windows open next to the ones already on screen instead of on top of them, and keep off open recipe books and the item list of JEI, REI and EMI when there is room
   - The window menu has a size slider with steps, labeled switches with explanations and a reset button, and no longer has arrows for nudging buttons and the trash slot
   - Window colors also show on the window buttons and the taskbar
   - A window near the left edge moves aside while its recipe book is open, and returns when the book closes
@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Decorations that mods draw on slots, such as the Inventory Profiles Next lock and hotbar marks, floating next to windows instead of sitting on their slots
   - Item lists overlapping when several recipe viewers are installed; REI now steps aside for EMI or JEI
   - JEI drawing a second item list next to a window
+  - A stray JEI button showing next to windows
   - The empty Inventory Profiles Next profile bar covering the hotbar when there are no profiles
   - A container opened from the world right after clicking inside a window replacing that window
   - The Dark Mode Everywhere button covering the JEI buttons in the corner of the screen

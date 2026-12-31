@@ -7,6 +7,7 @@ import me.guivnf.mods.windowedguis.client.window.Area;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,16 +65,13 @@ public final class ItemLists
 
     public static void watchOverlay(String name, Object overlay)
     {
-        for (String method : List.of("containsMouse", "isMouseOver"))
-        {
-            try
-            {
-                Method contains = overlay.getClass().getMethod(method, double.class, double.class);
-                watch(name, (x, y) -> Boolean.TRUE.equals(call(contains, overlay, (double) x, (double) y)));
-                return;
-            }
-            catch (NoSuchMethodException ignored) {}
-        }
+        Arrays.stream(overlay.getClass().getMethods()).filter(ItemLists::isHitTest).findFirst().ifPresent(contains ->
+            watch(name, (x, y) -> Boolean.TRUE.equals(call(contains, overlay, (double) x, (double) y))));
+    }
+
+    private static boolean isHitTest(Method method)
+    {
+        return method.getReturnType() == boolean.class && Arrays.equals(method.getParameterTypes(), new Class<?>[]{double.class, double.class});
     }
 
     private static Object call(Method method, Object on, Object... args)

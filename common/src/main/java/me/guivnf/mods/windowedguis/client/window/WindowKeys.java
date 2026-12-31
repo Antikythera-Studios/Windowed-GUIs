@@ -30,11 +30,6 @@ public final class WindowKeys
         return List.of(SEARCH, TIDY, PEEK, DEPOSIT, RESTOCK);
     }
 
-    public static boolean isOwn(KeyMapping key)
-    {
-        return CATEGORY.equals(key.getCategory());
-    }
-
     public static void register()
     {
         all().forEach(KeyMappingRegistry::register);

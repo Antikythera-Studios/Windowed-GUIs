@@ -1285,6 +1285,11 @@ public class Window
         return new Area(x, y - topRise(), outerWidth(), outerHeight() + topRise());
     }
 
+    Area reachedArea()
+    {
+        return new Area(x - leftReach(), y - topRise(), leftReach() + outerWidth(), outerHeight() + topRise());
+    }
+
     Component label()
     {
         return activeTab().label();

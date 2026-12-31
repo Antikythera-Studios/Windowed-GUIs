@@ -19,6 +19,7 @@
     "ClientPacketListenerMixin",
     "CreativeModeInventoryScreenMixin",
     "GuiGraphicsMixin",
+    "JeiIconButtonMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",

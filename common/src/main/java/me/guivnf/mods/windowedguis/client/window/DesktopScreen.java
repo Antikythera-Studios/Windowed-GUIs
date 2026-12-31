@@ -379,7 +379,6 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
     {
         followTaskbar();
-        if (ItemLists.lookAgain(Taskbar.workArea())) windows.forEach(Window::avoidItemLists);
         separateWidgets();
         peek.captureWorld(gg);
         Taskbar.update(mouseX, mouseY, search.isTyping());
@@ -401,6 +400,7 @@ public class DesktopScreen extends AbstractContainerScreen<AbstractContainerMenu
             clearDepth();
             OverlayWidgets.hideDuring(this, () -> withoutFrame(() -> super.render(gg, overlayMx, overlayMy, partial)));
         });
+        if (ItemLists.lookAgain(Taskbar.workArea())) windows.forEach(Window::avoidItemLists);
         OverlayWidgets.render(this, gg, overlayMx, overlayMy, partial);
         List<PixelArea> covered = coveredBar();
         gg.flush();

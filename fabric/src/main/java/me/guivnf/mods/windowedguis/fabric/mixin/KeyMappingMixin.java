@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.List;
 import java.util.Map;
 
 @Mixin(KeyMapping.class)
@@ -22,10 +23,11 @@ public abstract class KeyMappingMixin
     @Inject(method = "resetMapping", at = @At("TAIL"))
     private static void windowedguis$leaveKeysToOthers(CallbackInfo ci)
     {
-        MAP.values().removeIf(WindowKeys::isOwn);
+        List<KeyMapping> own = WindowKeys.all();
+        MAP.values().removeIf(own::contains);
         for (KeyMapping mapping : ALL.values())
         {
-            if (!WindowKeys.isOwn(mapping)) MAP.putIfAbsent(((KeyMappingMixin) (Object) mapping).key, mapping);
+            if (!own.contains(mapping)) MAP.putIfAbsent(((KeyMappingMixin) (Object) mapping).key, mapping);
         }
     }
 }

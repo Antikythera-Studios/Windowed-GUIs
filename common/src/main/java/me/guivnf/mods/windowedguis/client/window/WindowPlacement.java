@@ -23,12 +23,13 @@ final class WindowPlacement
     {
         List<Area> taken = others.stream()
             .filter(other -> other != window && other.isPlaced() && !other.isMinimized())
-            .flatMap(other -> Stream.of(other.outerArea(), TrashDock.area(other))).filter(Objects::nonNull).toList();
+            .flatMap(other -> Stream.of(other.reachedArea(), TrashDock.area(other))).filter(Objects::nonNull).toList();
         Area space = Taskbar.workArea();
+        int left = window.leftReach();
         int width = window.outerWidth();
         int height = window.outerHeight();
         int rise = window.topRise();
-        int minX = space.x();
+        int minX = Math.min(space.x() + left, Math.max(space.x(), space.right() - width));
         int maxX = Math.max(minX, space.right() - width);
         int minY = space.y() + rise;
         int maxY = Math.max(minY, space.bottom() - height);
@@ -39,7 +40,7 @@ final class WindowPlacement
         List<Integer> rows = new ArrayList<>(List.of(middle.y(), minY, maxY));
         for (Area area : Stream.concat(taken.stream(), lists.stream()).toList())
         {
-            columns.add(area.right() + GAP);
+            columns.add(area.right() + GAP + left);
             columns.add(area.x() - GAP - width);
             rows.add(area.bottom() + GAP + rise);
             rows.add(area.y() - GAP - height);
@@ -52,7 +53,7 @@ final class WindowPlacement
             for (int y : rows)
             {
                 if (x < minX || x > maxX || y < minY || y > maxY) continue;
-                Area area = new Area(x, y - rise, width, height + rise);
+                Area area = new Area(x - left, y - rise, left + width, height + rise);
                 long covered = taken.stream().mapToLong(area::overlap).sum();
                 long hidden = covered * COVERED_WINDOW + lists.stream().mapToLong(area::overlap).sum();
                 long cost = hidden * (space.width() + space.height()) + Math.abs(x - middle.x()) + Math.abs(y - middle.y());
