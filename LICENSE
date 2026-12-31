@@ -4,21 +4,51 @@ Copyright (c) 2026 guivnf. All Rights Reserved.
 
 This software, including its source code, compiled binaries, textures, and all
 other associated assets (the "Mod"), is the intellectual property of the
-copyright holder.
+copyright holder. The source code is published so that it can be read and
+contributed to. The Mod is not open source.
 
-No permission is granted to any person to copy, modify, merge, publish,
-distribute, sublicense, reverse engineer, decompile, or create derivative works
-of the Mod, in whole or in part, without the prior express written permission of
-the copyright holder.
+1. RESERVED RIGHTS
 
-Downloading and using the Mod for personal, non-commercial play is permitted.
-Redistribution of the Mod or its assets, including reuploading the Mod to other
-websites or hosting platforms, is prohibited without prior written permission.
+Except as expressly permitted in section 2, no permission is granted to any
+person to copy, modify, merge, publish, distribute, sublicense, sell, reverse
+engineer, decompile, or create derivative works of the Mod, in whole or in part,
+without the prior express written permission of the copyright holder.
 
-Notwithstanding the above, the Mod may be included, in its original and
-unmodified form, in publicly or privately distributed modpacks, provided that
-the modpack does not charge a fee for access to the Mod itself and that
-attribution to the copyright holder is preserved.
+In particular, reuploading the Mod or its assets to other websites or hosting
+platforms, and publishing modified builds or ports of the Mod, is prohibited.
+
+2. PERMITTED USES
+
+a) Playing. The Mod may be downloaded and used for personal, non-commercial
+   play, and installed on servers.
+
+b) Modpacks. The Mod may be included, in its original and unmodified form, in
+   publicly or privately distributed modpacks, provided that the modpack does
+   not charge a fee for access to the Mod itself and that attribution to the
+   copyright holder is preserved.
+
+c) Add-ons. Separate works that interact with the Mod, such as add-ons,
+   compatibility mods, resource packs, and data packs, may be created and
+   distributed under terms chosen by their authors, provided that they do not
+   contain code, textures, or other assets of the Mod, and are not presented as
+   an official part of it. They may refer to the Mod by name, depend on it, and
+   be compiled against it.
+
+d) Contributions. The official repository may be forked on GitHub, cloned, and
+   modified for the purpose of preparing and submitting contributions to it. This
+   includes building the modified source code and running it for development and
+   testing. Forks must keep this license and all copyright notices. Compiled
+   builds of a fork may not be distributed.
+
+3. CONTRIBUTIONS
+
+By submitting a contribution to the official repository, such as a pull request,
+you confirm that you have the right to submit it, and you grant the copyright
+holder a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license
+to use, copy, modify, distribute, sublicense, and relicense it as part of the
+Mod. You keep the copyright to your contribution.
+
+4. DISCLAIMER
 
 THE MOD IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
 INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
