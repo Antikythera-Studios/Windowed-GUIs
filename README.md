@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Minecraft-1.20.1%20%7C%201.21.1%20%7C%2026.1.2-27877a?style=for-the-badge&labelColor=0d2b33" alt="Minecraft 1.20.1, 1.21.1 and 26.1.2">
+  <img src="https://img.shields.io/badge/Minecraft-1.18.2%20%7C%201.19.3--1.19.4%20%7C%201.20.1%20%7C%201.21.1%20%7C%2026.1.2-27877a?style=for-the-badge&labelColor=0d2b33" alt="Minecraft 1.18.2, 1.19.3-1.19.4, 1.20.1, 1.21.1 and 26.1.2">
   <img src="https://img.shields.io/badge/Loaders-Forge%20%7C%20NeoForge%20%7C%20Fabric-27877a?style=for-the-badge&labelColor=0d2b33" alt="Forge, NeoForge and Fabric">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-e5483f?style=for-the-badge&labelColor=0d2b33" alt="License: All Rights Reserved"></a>
 </p>
@@ -42,6 +42,8 @@ No more closing one GUI just to open another. Pin the windows you use most, mini
 | 26.1.2 | NeoForge, Fabric | Architectury API, and Fabric API on Fabric | [`26.1.2`](https://github.com/Antikythera-Studios/Windowed-GUIs/tree/26.1.2) |
 | 1.21 - 1.21.1 | NeoForge, Fabric | Architectury API, and Fabric API on Fabric | [`1.21.1`](https://github.com/Antikythera-Studios/Windowed-GUIs/tree/1.21.1) |
 | 1.20.1 | Forge, Fabric | Architectury API, and Fabric API on Fabric | [`1.20.1`](https://github.com/Antikythera-Studios/Windowed-GUIs/tree/1.20.1) |
+| 1.19.3 - 1.19.4 | Forge, Fabric | Architectury API, and Fabric API on Fabric | [`1.19.3-1.19.4`](https://github.com/Antikythera-Studios/Windowed-GUIs/tree/1.19.3-1.19.4) |
+| 1.18.2 | Forge, Fabric | Architectury API, and Fabric API on Fabric | [`1.18.2`](https://github.com/Antikythera-Studios/Windowed-GUIs/tree/1.18.2) |
 
 In multiplayer, the server and the players need the same version of the mod. Players without it can still join, and get regular menus.
 
