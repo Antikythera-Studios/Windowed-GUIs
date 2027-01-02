@@ -62,6 +62,16 @@ gradle.taskGraph.whenReady { graph ->
     }
 }
 
+// --- Discord announcement ------------------------------------------------------------------------
+
+def announcementLimit = 3800
+def shortenAnnouncement = { String text ->
+    if (text.length() <= announcementLimit) return text
+    def end = text.lastIndexOf("\n### ", announcementLimit)
+    if (end < announcementLimit / 2) end = text.lastIndexOf("\n", announcementLimit)
+    return text.substring(0, end).trim() + "\n\n[Read the full changelog](https://github.com/Antikythera-Studios/Windowed-GUIs/blob/1.20.1/CHANGELOG.md)"
+}
+
 // --- Publishing configuration ---------------------------------------------------------------------
 
 publishMods {
@@ -134,7 +144,7 @@ publishMods {
             dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
             username = "Update Notification"
             avatarUrl = "https://raw.githubusercontent.com/Antikythera-Studios/Windowed-GUIs/refs/heads/1.20.1/common/src/main/resources/assets/branding/icon.png"
-            content = changelog.map { "# ${mod_name} ${modFullVersion} is out!\n\n" + it }
+            content = changelog.map { shortenAnnouncement("# ${mod_name} ${modFullVersion} is out!\n\n" + it) }
             style {
                 look = "MODERN"
                 link = "EMBED"
