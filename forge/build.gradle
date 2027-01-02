@@ -29,6 +29,7 @@ dependencies {
     forge "net.minecraftforge:forge:${project.mc_version}-${project.forge_version}"
 
     modApi "dev.architectury:architectury-forge:${project.architectury_version}"
+    modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-forge:${project.rei_version}") { transitive false }
 
     common(project(path: ":common", configuration: "namedElements")) { transitive false }
     shadowCommon(project(path: ":common", configuration: "transformProductionForge")) { transitive false }

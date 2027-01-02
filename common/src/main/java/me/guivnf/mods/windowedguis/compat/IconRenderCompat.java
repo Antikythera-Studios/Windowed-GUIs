@@ -1,96 +1,94 @@
 package me.guivnf.mods.windowedguis.compat;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Set;
 
 public final class IconRenderCompat
 {
-    private static final Set<String> ITEM_NAMES =
-        Set.of("renderAndDecorateItem", "m_115203_", "method_4023");
-    private static final Set<String> ENTITY_NAMES =
-        Set.of("renderEntityInInventory", "m_98850_", "method_2486");
+    private static final Class<?>[] ITEM = {ItemStack.class, int.class, int.class};
+    private static final Class<?>[] DECORATIONS = {Font.class, ItemStack.class, int.class, int.class};
+    private static final Class<?>[] ENTITY = {int.class, int.class, int.class, float.class, float.class, LivingEntity.class};
 
-    private static final boolean MODERN_ITEM = hasMethod(
-        ItemRenderer.class, PoseStack.class, ItemStack.class, int.class, int.class);
-    private static final boolean MODERN_ENTITY = hasMethod(
-        InventoryScreen.class, PoseStack.class, int.class, int.class, int.class,
-        float.class, float.class, LivingEntity.class);
-
-    private static final MethodHandle LEGACY_ITEM = MODERN_ITEM ? null : resolve(
-        ItemRenderer.class, ITEM_NAMES, ItemStack.class, int.class, int.class);
-    private static final MethodHandle LEGACY_ENTITY = MODERN_ENTITY ? null : resolve(
-        InventoryScreen.class, ENTITY_NAMES, int.class, int.class, int.class,
-        float.class, float.class, LivingEntity.class);
+    private static final Method OLD_ITEM = find(ItemRenderer.class, Set.of("renderAndDecorateItem", "m_115203_", "method_4023"), ITEM);
+    private static final Method OLD_DECORATIONS = find(ItemRenderer.class,
+        Set.of("renderGuiItemDecorations", "m_115169_", "method_4025"), DECORATIONS);
+    private static final Method OLD_ENTITY = find(InventoryScreen.class,
+        Set.of("renderEntityInInventory", "m_98850_", "method_2486"), ENTITY);
 
     private IconRenderCompat() {}
 
-    public static void renderItem(PoseStack ps, ItemStack stack, int x, int y)
+    public static void renderItem(PoseStack pose, ItemStack stack, int x, int y)
     {
         ItemRenderer renderer = Minecraft.getInstance().getItemRenderer();
-        if (MODERN_ITEM)
-        {
-            renderer.renderAndDecorateItem(ps, stack, x, y);
-            return;
-        }
-        if (LEGACY_ITEM == null) return;
-        try { LEGACY_ITEM.invoke(renderer, stack, x, y); }
-        catch (Throwable ignored) { }
+        if (OLD_ITEM == null) renderer.renderAndDecorateItem(pose, stack, x, y);
+        else atPose(pose, () -> invoke(OLD_ITEM, renderer, stack, x, y));
     }
 
-    public static boolean renderEntity(PoseStack ps, int x, int y, int scale, LivingEntity entity)
+    public static void renderItemDecorations(PoseStack pose, Font font, ItemStack stack, int x, int y)
+    {
+        ItemRenderer renderer = Minecraft.getInstance().getItemRenderer();
+        if (OLD_DECORATIONS == null) renderer.renderGuiItemDecorations(pose, font, stack, x, y);
+        else atPose(pose, () -> invoke(OLD_DECORATIONS, renderer, font, stack, x, y));
+    }
+
+    public static boolean renderEntity(PoseStack pose, int x, int y, int scale, LivingEntity entity)
     {
         try
         {
-            if (MODERN_ENTITY)
-            {
-                InventoryScreen.renderEntityInInventoryFollowsMouse(
-                    ps, x, y, scale, 0.0f, 0.0f, entity);
-                return true;
-            }
-            if (LEGACY_ENTITY == null) return false;
-            LEGACY_ENTITY.invoke(x, y, scale, 0.0f, 0.0f, entity);
+            if (OLD_ENTITY == null) InventoryScreen.renderEntityInInventoryFollowsMouse(pose, x, y, scale, 0f, 0f, entity);
+            else atPose(pose, () -> invoke(OLD_ENTITY, null, x, y, scale, 0f, 0f, entity));
             return true;
         }
-        catch (Throwable ignored) { return false; }
+        catch (RuntimeException e)
+        {
+            return false;
+        }
     }
 
-    private static boolean hasMethod(Class<?> owner, Class<?>... params)
+    private static void atPose(PoseStack pose, Runnable rendering)
     {
-        return find(owner, null, params) != null;
-    }
-
-    private static MethodHandle resolve(Class<?> owner, Set<String> names, Class<?>... params)
-    {
-        Method m = find(owner, names, params);
-        if (m == null) return null;
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.mulPoseMatrix(pose.last().pose());
+        RenderSystem.applyModelViewMatrix();
         try
         {
-            m.setAccessible(true);
-            return MethodHandles.lookup().unreflect(m);
+            rendering.run();
         }
-        catch (Throwable ignored) { return null; }
+        finally
+        {
+            modelView.popPose();
+            RenderSystem.applyModelViewMatrix();
+        }
     }
 
-    private static Method find(Class<?> owner, Set<String> names, Class<?>... params)
+    private static void invoke(Method method, Object owner, Object... arguments)
     {
-        Method fallback = null;
-        for (Method m : owner.getMethods())
+        try
         {
-            if (!Arrays.equals(m.getParameterTypes(), params)) continue;
-            if (names == null) return m;
-            if (names.contains(m.getName())) return m;
-            fallback = fallback == null ? m : fallback;
+            method.invoke(owner, arguments);
         }
-        return names == null ? null : fallback;
+        catch (InvocationTargetException | IllegalAccessException e)
+        {
+            throw new IllegalStateException(e.getCause() == null ? e : e.getCause());
+        }
+    }
+
+    private static Method find(Class<?> owner, Set<String> names, Class<?>[] parameters)
+    {
+        return Arrays.stream(owner.getMethods())
+            .filter(method -> names.contains(method.getName()) && Arrays.equals(method.getParameterTypes(), parameters))
+            .findFirst().orElse(null);
     }
 }

@@ -1,5 +1,7 @@
 package me.guivnf.mods.windowedguis.mixin;
 
+import me.guivnf.mods.windowedguis.client.window.DesktopScreen;
+import me.guivnf.mods.windowedguis.client.window.ScreenContext;
 import me.guivnf.mods.windowedguis.client.window.WindowManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,12 +17,11 @@ public abstract class MinecraftMixin
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
     private void windowedguis$interceptSetScreen(Screen incoming, CallbackInfo ci)
     {
-        if (incoming instanceof AbstractContainerScreen<?> containerScreen)
-        {
-            if (WindowManager.interceptOpen(containerScreen))
-            {
-                ci.cancel();
-            }
-        }
+        boolean handled = false;
+        if (incoming instanceof DesktopScreen) ScreenContext.leave();
+        else if (incoming instanceof AbstractContainerScreen<?> screen) handled = WindowManager.interceptOpen(screen);
+        else if (incoming == null) handled = WindowManager.interceptScreenClose();
+        else ScreenContext.leave();
+        if (handled) ci.cancel();
     }
 }

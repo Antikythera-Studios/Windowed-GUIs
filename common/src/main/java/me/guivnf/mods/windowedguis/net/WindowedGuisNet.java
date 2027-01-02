@@ -1,132 +1,196 @@
 package me.guivnf.mods.windowedguis.net;
 
 import dev.architectury.networking.NetworkManager;
+import dev.architectury.platform.Platform;
 import io.netty.buffer.Unpooled;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
-import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
+import me.guivnf.mods.windowedguis.client.window.ScreenContext;
+import me.guivnf.mods.windowedguis.client.window.WindowManager;
+import me.guivnf.mods.windowedguis.server.MenuSession;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.Map;
+import java.util.function.Consumer;
 
 public final class WindowedGuisNet
 {
-    public static final ResourceLocation SET_CARRIED =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "set_carried");
+    public static final ResourceLocation SET_CARRIED = id("set_carried");
+    public static final ResourceLocation SET_FOCUS = id("set_focus");
+    public static final ResourceLocation CLOSE_WINDOW = id("close_window");
+    public static final ResourceLocation HIDE_WINDOWS = id("hide_windows");
 
-    public static final ResourceLocation SET_FOCUS =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "set_focus");
+    public static final ResourceLocation INTERACTION = id("interaction");
 
-    public static final ResourceLocation DROP_TRACKED =
-        new ResourceLocation(WindowedGuisMod.MOD_ID, "drop_tracked");
+    public static final ResourceLocation MENU_CONTEXT = id("menu_context");
+    public static final ResourceLocation MENU_ORIGIN = id("menu_origin");
+
+    public static final ResourceLocation VERSION = id("version");
+    static final int PROTOCOL = 1;
 
     private WindowedGuisNet() {}
 
+    private static ResourceLocation id(String path)
+    {
+        return new ResourceLocation(WindowedGuisMod.MOD_ID, path);
+    }
+
     public static void register()
     {
-        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SET_CARRIED,
-            (buf, context) ->
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SET_CARRIED, (buf, context) ->
+        {
+            ItemStack stack = buf.readItem();
+            onServer(context, player ->
             {
-                int containerId = buf.readVarInt();
-                ItemStack stack = buf.readItem();
-                Player rawPlayer = context.getPlayer();
-                context.queue(() ->
-                {
-                    if (!(rawPlayer instanceof ServerPlayer player)) return;
-
-                    if (!player.getAbilities().instabuild) return;
-
-                    ItemStack copy = stack.copy();
-                    player.inventoryMenu.setCarried(copy.copy());
-                    Map<Integer, AbstractContainerMenu> map = ServerMenuTracker.get(player);
-                    if (map != null)
-                    {
-                        for (AbstractContainerMenu m : map.values())
-                        {
-                            try { m.setCarried(copy.copy()); } catch (Throwable ignored) {}
-                        }
-                    }
-
-                    AbstractContainerMenu target = resolveMenu(player, containerId);
-                    if (target != null)
-                    {
-                        try { target.broadcastChanges(); } catch (Throwable ignored) {}
-                    }
-                });
+                if (player.getAbilities().instabuild) MenuSession.of(player).setCreativeCursor(stack);
             });
-
-        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SET_FOCUS,
-            (buf, context) ->
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, VERSION, (buf, context) ->
+        {
+            int protocol = buf.readVarInt();
+            onServer(context, player ->
             {
-                int containerId = buf.readVarInt();
-                Player rawPlayer = context.getPlayer();
-                context.queue(() ->
-                {
-                    if (!(rawPlayer instanceof ServerPlayer player)) return;
-                    AbstractContainerMenu target = resolveMenu(player, containerId);
-                    if (target == null) return;
-                    if (player.containerMenu == target) return;
-
-                    AbstractContainerMenu prev = player.containerMenu;
-                    try { player.containerMenu = target; } catch (Throwable ignored) {}
-                    WindowedGuisMod.debug(
-                        "[WG-server] SET_FOCUS containerMenu {} -> {} (prev kept alive)",
-                        prev != null ? prev.containerId : -1, target.containerId);
-                });
+                MenuSession.of(player).setSameVersion(protocol == PROTOCOL);
+                NetworkManager.sendToPlayer(player, VERSION, versionMessage());
             });
-
-        NetworkManager.registerReceiver(NetworkManager.Side.C2S, DROP_TRACKED,
-            (buf, context) ->
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SET_FOCUS, (buf, context) ->
+        {
+            int containerId = buf.readVarInt();
+            onServer(context, player ->
             {
-                int containerId = buf.readVarInt();
-                Player rawPlayer = context.getPlayer();
-                context.queue(() ->
-                {
-                    if (!(rawPlayer instanceof ServerPlayer player)) return;
-                    Map<Integer, AbstractContainerMenu> map = ServerMenuTracker.get(player);
-                    if (map == null) return;
-                    AbstractContainerMenu removed = map.remove(containerId);
-                    if (removed != null)
-                    {
-                        WindowedGuisMod.debug(
-                            "[WG-server] DROP_TRACKED removed menu id={} class={}",
-                            containerId, removed.getClass().getSimpleName());
-                    }
-                });
+                if (NetworkManager.canPlayerReceive(player, VERSION)) MenuSession.of(player).focus(containerId);
+                else MenuSession.of(player).warnOldClient();
             });
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, INTERACTION, (buf, context) ->
+        {
+            int interactionId = buf.readVarInt();
+            onServer(context, player -> MenuSession.of(player).beginInteraction(interactionId));
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, CLOSE_WINDOW, (buf, context) ->
+        {
+            int containerId = buf.readVarInt();
+            onServer(context, player ->
+            {
+                MenuSession session = MenuSession.of(player);
+                AbstractContainerMenu menu = session.get(containerId);
+                if (menu != null) session.closeFromClient(menu);
+                else if (player.containerMenu != player.inventoryMenu) player.containerMenu.sendAllDataToRemote();
+            });
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, HIDE_WINDOWS, (buf, context) ->
+            onServer(context, player -> MenuSession.of(player).releaseCursor()));
+    }
+
+    public static void registerClient()
+    {
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, MENU_CONTEXT, (buf, context) ->
+            ScreenContext.announce(buf.readVarInt()));
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, VERSION, (buf, context) ->
+        {
+            int protocol = buf.readVarInt();
+            String version = buf.readUtf();
+            context.queue(() -> ServerVersion.receive(protocol, version));
+        });
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, MENU_ORIGIN, (buf, context) ->
+        {
+            int containerId = buf.readVarInt();
+            int interactionId = buf.readVarInt();
+            context.queue(() -> WindowManager.setMenuOrigin(containerId, interactionId));
+        });
+    }
+
+    public static boolean isClientSupported(ServerPlayer player)
+    {
+        return NetworkManager.canPlayerReceive(player, VERSION) && MenuSession.of(player).isSameVersion();
+    }
+
+    static String ownVersion()
+    {
+        return Platform.getMod(WindowedGuisMod.MOD_ID).getVersion();
+    }
+
+    private static FriendlyByteBuf versionMessage()
+    {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeVarInt(PROTOCOL);
+        buf.writeUtf(ownVersion());
+        return buf;
+    }
+
+    public static void sendMenuContext(ServerPlayer player, int containerId)
+    {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeVarInt(containerId);
+        NetworkManager.sendToPlayer(player, MENU_CONTEXT, buf);
+    }
+
+    public static void sendMenuOrigin(ServerPlayer player, int containerId, int interactionId)
+    {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeVarInt(containerId);
+        buf.writeVarInt(interactionId);
+        NetworkManager.sendToPlayer(player, MENU_ORIGIN, buf);
+    }
+
+    private static void onServer(NetworkManager.PacketContext context, Consumer<ServerPlayer> action)
+    {
+        context.queue(() ->
+        {
+            if (context.getPlayer() instanceof ServerPlayer player) action.accept(player);
+        });
+    }
+
+    public static boolean isServerSupported()
+    {
+        return NetworkManager.canServerReceive(VERSION) && !ServerVersion.isDifferent();
+    }
+
+    static boolean isServerOutdated()
+    {
+        return NetworkManager.canServerReceive(SET_FOCUS) && !NetworkManager.canServerReceive(VERSION);
+    }
+
+    static boolean sendVersion()
+    {
+        if (!NetworkManager.canServerReceive(VERSION)) return false;
+        NetworkManager.sendToServer(VERSION, versionMessage());
+        return true;
+    }
+
+    private static void send(ResourceLocation channel, Consumer<FriendlyByteBuf> writer)
+    {
+        if (!NetworkManager.canServerReceive(channel)) return;
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        writer.accept(buf);
+        NetworkManager.sendToServer(channel, buf);
+    }
+
+    public static void sendInteraction(int interactionId)
+    {
+        send(INTERACTION, buf -> buf.writeVarInt(interactionId));
     }
 
     public static void sendSetFocus(int containerId)
     {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        buf.writeVarInt(containerId);
-        NetworkManager.sendToServer(SET_FOCUS, buf);
+        send(SET_FOCUS, buf -> buf.writeVarInt(containerId));
     }
 
-    public static void sendDropTracked(int containerId)
+    public static void sendCloseWindow(int containerId)
     {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        buf.writeVarInt(containerId);
-        NetworkManager.sendToServer(DROP_TRACKED, buf);
+        send(CLOSE_WINDOW, buf -> buf.writeVarInt(containerId));
     }
 
-    public static void sendSetCarried(int containerId, ItemStack stack)
+    public static void sendHideWindows()
     {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        buf.writeVarInt(containerId);
-        buf.writeItem(stack == null ? ItemStack.EMPTY : stack);
-        NetworkManager.sendToServer(SET_CARRIED, buf);
+        send(HIDE_WINDOWS, buf -> {});
     }
 
-    private static AbstractContainerMenu resolveMenu(ServerPlayer player, int containerId)
+    public static void sendSetCarried(ItemStack stack)
     {
-        if (containerId == 0) return player.inventoryMenu;
-        Map<Integer, AbstractContainerMenu> map = ServerMenuTracker.get(player);
-        if (map == null) return null;
-        return map.get(containerId);
+        send(SET_CARRIED, buf -> buf.writeItem(stack));
     }
 }

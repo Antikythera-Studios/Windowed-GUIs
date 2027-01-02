@@ -1,13 +1,12 @@
 package me.guivnf.mods.windowedguis.compat;
 
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 
 public final class McCompat
 {
@@ -15,39 +14,12 @@ public final class McCompat
 
     public static ResourceLocation itemKey(Item item)
     {
-        if (item == null) return null;
-        try { return item.builtInRegistryHolder().key().location(); }
-        catch (Throwable ignored) { return null; }
-    }
-
-    public static ResourceLocation blockKey(Block block)
-    {
-        if (block == null) return null;
-        try { return block.builtInRegistryHolder().key().location(); }
-        catch (Throwable ignored) { return null; }
+        return BuiltInRegistries.ITEM.getKey(item);
     }
 
     public static Item itemFromKey(ResourceLocation id)
     {
-        if (id == null) return null;
-        CompoundTag tag = new CompoundTag();
-        tag.putString("id", id.toString());
-        tag.putByte("Count", (byte) 1);
-        ItemStack stack = ItemStack.of(tag);
-        return stack.isEmpty() ? null : stack.getItem();
-    }
-
-    public static String itemPath(ItemStack stack)
-    {
-        if (stack == null || stack.isEmpty()) return "EMPTY";
-        ResourceLocation id = itemKey(stack.getItem());
-        return id == null ? "unknown" : id.getPath();
-    }
-
-    public static String describe(ItemStack stack)
-    {
-        if (stack == null || stack.isEmpty()) return "EMPTY";
-        return stack.getCount() + "x " + itemPath(stack);
+        return BuiltInRegistries.ITEM.getOptional(id).orElse(null);
     }
 
     public static Button button(int x, int y, int w, int h, Component msg, Button.OnPress onPress)
@@ -67,11 +39,32 @@ public final class McCompat
 
     public static void setWidgetY(AbstractWidget widget, int y)
     {
-        widget.setY(y);
+        try
+        {
+            widget.setY(y);
+        }
+        catch (NoSuchMethodError e)
+        {
+            try
+            {
+                AbstractWidget.class.getMethod("m_252888_", int.class).invoke(widget, y);
+            }
+            catch (ReflectiveOperationException missing)
+            {
+                throw new IllegalStateException(missing);
+            }
+        }
     }
 
-    public static void setWidgetX(AbstractWidget widget, int x)
+    public static MutableComponent translatable(String key, String fallback)
     {
-        widget.setX(x);
+        try
+        {
+            return Component.translatableWithFallback(key, fallback);
+        }
+        catch (NoSuchMethodError e)
+        {
+            return Component.literal(fallback);
+        }
     }
 }
