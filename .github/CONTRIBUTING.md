@@ -34,7 +34,7 @@ If you want to do something that isn't covered here, ask first on [Discord](http
 - A [Java JDK](https://adoptium.net/temurin/releases). The version depends on the branch:
     - **26.1.2**: [25](https://adoptium.net/temurin/releases?version=25)
     - **1.21.1**: [21](https://adoptium.net/temurin/releases?version=21)
-    - **1.20.1**: [17](https://adoptium.net/temurin/releases?version=17)
+    - **1.20.1 and older**: [17](https://adoptium.net/temurin/releases?version=17)
 - [git](https://git-scm.com/) for version control.
 - [IntelliJ IDEA](https://www.jetbrains.com/idea/download/)
   with the [Minecraft Development plugin](https://plugins.jetbrains.com/plugin/8327-minecraft-development) (**optional
@@ -42,7 +42,7 @@ If you want to do something that isn't covered here, ask first on [Discord](http
 
 ## 🌿 Branches & project layout
 
-Each supported Minecraft version has its own branch: `26.1.2`, `1.21.1` and `1.20.1`.
+Each supported Minecraft version has its own branch: `26.1.2`, `1.21.1`, `1.20.1`, `1.19.3-1.19.4` and `1.18.2`.
 Open your pull request against the branch of the version you're working on. Fixes may be ported to the other branches
 by the maintainers.
 
@@ -51,7 +51,7 @@ The mod is multiloader, built with [Architectury](https://docs.architectury.dev/
 | Module               | Contents                                                     |
 |----------------------|--------------------------------------------------------------|
 | `common`             | Shared code and resources, most changes go here              |
-| `forge` / `neoforge` | Forge (1.20.1) or NeoForge (1.21.1 and 26.1.2) specific code |
+| `forge` / `neoforge` | Forge (1.20.1 and older) or NeoForge (1.21.1 and 26.1.2) specific code |
 | `fabric`             | Fabric specific code                                         |
 
 ## 🍴 Forking & cloning the repository
