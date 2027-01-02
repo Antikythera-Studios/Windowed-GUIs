@@ -8,6 +8,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.architectury.platform.Platform;
 import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.api.ScreenMode;
+import me.guivnf.mods.windowedguis.api.WindowedGuisApi;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -45,6 +47,7 @@ public final class ScreenBlacklist
         if (screen == null) return;
         String fqcn = screen.getName();
         boolean changed = SEEN.add(fqcn);
+        if (changed && WindowedGuisApi.defaultMode(screen) == ScreenMode.FULL_SCREEN) BLACKLISTED.add(fqcn);
         String label = screen.getSimpleName();
         if (label == null || label.isEmpty()) label = fqcn;
         changed |= !label.equals(LABELS.put(fqcn, label));

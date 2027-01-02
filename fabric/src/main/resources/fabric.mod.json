@@ -9,7 +9,10 @@
   "icon": "assets/windowedguis/icon.png",
   "entrypoints": {
     "main": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabric"],
-    "client": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabricClient"]
+    "client": ["me.guivnf.mods.windowedguis.fabric.WindowedGuisFabricClient"],
+    "jei_mod_plugin": ["me.guivnf.mods.windowedguis.compat.jei.WindowedGuisJeiPlugin"],
+    "emi": ["me.guivnf.mods.windowedguis.compat.emi.WindowedGuisEmiPlugin"],
+    "rei_client": ["me.guivnf.mods.windowedguis.compat.rei.WindowedGuisReiPlugin"]
   },
   "mixins": [
     "windowedguis.mixins.json",

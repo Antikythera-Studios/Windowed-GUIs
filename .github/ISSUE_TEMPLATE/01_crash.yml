@@ -1,0 +1,103 @@
+name: 💥 Crash Report
+description: Submit a crash report, including mod conflicts, runtime crashes, or problems preventing the game from launching.
+title: "[Crash]: "
+labels: [ "crash", "bug" ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to fill out this report!
+
+        Make sure you have searched the [existing issues](https://github.com/Antikythera-Studios/Windowed-GUIs/issues) before submitting a new one.
+
+        To help us look into it quickly:
+
+        1. **Reproduce the crash** in a fresh Minecraft instance with as few mods as possible.
+        2. **Share the log** as a link using [mclo.gs](https://mclo.gs) (or any similar service).
+        3. **Fill in the details** below:
+            - Step-by-step instructions to reproduce the crash
+            - Whether it crashes on launch or while playing
+            - Whether it happened in older Windowed GUIs versions, if you have tested them
+            - Which container it happens in, and the mod it comes from
+            - Screenshots or videos if applicable
+
+        > [!IMPORTANT]
+        > Please reproduce the crash with a **minimal set of mods**.
+        > Reports from large modpacks (100+ mods) are very hard to debug, and we can only focus on issues that **originate from Windowed GUIs itself**.
+  - type: dropdown
+    id: mc-version
+    attributes:
+      label: Minecraft Version
+      description: The currently supported Minecraft versions
+      options:
+        - 26.1.2
+        - 1.21.1
+        - 1.20.1
+        - 1.19.4
+        - 1.19.3
+        - 1.18.2
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: loader
+    attributes:
+      label: Mod Loader
+      options:
+        - NeoForge
+        - Forge
+        - Fabric
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Windowed GUIs Version
+      description: "Windowed GUIs versions can be found on: https://modrinth.com/mod/windowed-guis/versions"
+      placeholder: e.g., 21.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - Singleplayer
+        - LAN or hosted world (e.g., Essential, e4mc)
+        - Dedicated server
+    validations:
+      required: true
+  - type: input
+    id: log-link
+    attributes:
+      label: Minecraft Log Link
+      description: "The full Minecraft log where the crash happens, uploaded via https://mclo.gs (or a similar web service)"
+      placeholder: e.g., https://mclo.gs/whUNiDf
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Provide a clear step-by-step guide to reproduce the crash.
+      placeholder: |
+        Example:
+        1. Open a chest and a furnace
+        2. Merge both windows into one
+        3. Close the furnace tab and the game crashes
+    validations:
+      required: true
+  - type: textarea
+    id: debug-info
+    attributes:
+      label: Debug Info
+      description: "Newer versions have a **Copy Debug Info** button in the Windowed GUIs settings. Paste its result here if you have it."
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Code of Conduct
+      description: By submitting this issue, you agree to follow our [Code of Conduct](https://github.com/Antikythera-Studios/Windowed-GUIs/blob/HEAD/.github/CODE_OF_CONDUCT.md).
+      options:
+        - label: I agree to follow this project's Code of Conduct
+          required: true

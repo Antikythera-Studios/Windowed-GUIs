@@ -1,305 +1,316 @@
 package me.guivnf.mods.windowedguis.client.window;
 
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import me.guivnf.mods.windowedguis.WindowedGuisMod;
+import me.guivnf.mods.windowedguis.api.WindowedGuisApi;
+import me.guivnf.mods.windowedguis.client.compat.BlockPicker;
+import me.guivnf.mods.windowedguis.client.compat.ScreenEventBridge;
+import me.guivnf.mods.windowedguis.compat.IconRenderCompat;
+import me.guivnf.mods.windowedguis.compat.inventoryprofiles.InventoryProfilesCompat;
+import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat;
+import me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotView;
+import me.guivnf.mods.windowedguis.config.WindowedGuisConfig;
 import me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerScreenAccessor;
+import me.guivnf.mods.windowedguis.mixin.accessor.ScreenAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import me.guivnf.mods.windowedguis.client.draw.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+import java.util.UUID;
 
 public final class Tab
 {
+    private static final int CREATIVE_TAB_H = 28;
+    private static final int MAX_REFITS = 4;
+    private static final int TITLE_MARGIN = 16;
+    private static final int RECIPE_BOOK_SCREEN_W = 379;
+
     public final AbstractContainerScreen<?> child;
-    public Object stateKey;
+    public final Object stateKey;
+    final String savedKey;
     public int naturalW;
     public int naturalH;
     public boolean initialized;
 
-    public int extentTop;
-    public int extentBottom;
-    public int extentLeft;
-    public int extentRight;
-
     public int tintColor;
+    private final Component originalTitle;
+    private ContainerStatus status = ContainerStatus.IDLE;
+    private long statusTick = -1;
+    private final boolean showsArmor;
+    List<?> profileButtons;
+    List<RaisedTabs> raisedTabs = List.of();
+    List<SideArea> sideAreas = List.of();
+    private InventoryCrop crop;
+    private int cropLayout;
+    private boolean overlaid;
+    TrashSlotView trashSlot;
+    private int profileButtonsTop;
 
     public Tab(AbstractContainerScreen<?> child, Object stateKey)
     {
         this.child = child;
-        this.stateKey = stateKey;
-        this.tintColor = WindowManager.getTabColor(stateKey);
+        this.stateKey = stateKey == null ? child.getClass() : stateKey;
+        this.savedKey = SavedKey.of(this.stateKey);
+        this.originalTitle = child.getTitle() == null ? TextComponent.EMPTY.copy() : child.getTitle();
+        this.tintColor = WindowStatePersistence.tabColor(savedKey);
+        this.showsArmor = child.getMenu().slots.stream().anyMatch(Tab::isArmorSlot);
+    }
+
+    void paint(int color)
+    {
+        tintColor = color;
+        WindowStatePersistence.setTabColor(savedKey, color);
+    }
+
+    private static boolean isArmorSlot(Slot slot)
+    {
+        int index = slot.getContainerSlot();
+        return slot.container instanceof Inventory inventory
+            && index >= inventory.items.size() && index < inventory.items.size() + inventory.armor.size();
     }
 
     public void initOnce(Minecraft mc)
     {
         if (initialized) return;
-        AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) child;
-        naturalW = acc.windowedguis$getImageWidth();
-        naturalH = acc.windowedguis$getImageHeight();
-        child.init(mc, naturalW, naturalH);
-
-        me.guivnf.mods.windowedguis.compat.ftblib.FtbLibSidebarCompat
-            .stripFromChild(child);
-        me.guivnf.mods.windowedguis.compat.darkmode.DarkModeEverywhereCompat
-            .stripFromChild(child);
-        if (stateKey == null) stateKey = child.getClass();
+        readNaturalSize();
+        showName();
+        child.init(mc, screenW(), naturalH);
+        afterInit();
+        WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
         initialized = true;
-
-        recomputeExtents();
-
+        refit(mc);
     }
 
-    public void recomputeExtents()
+    Component originalTitle()
     {
-        int[] e = {0, 0, 0, 0};
-        windowedguis$walk(child.children(), e, 0);
-
-        net.minecraft.world.inventory.AbstractContainerMenu menu = child.getMenu();
-        if (menu != null)
-        {
-            for (net.minecraft.world.inventory.Slot slot : menu.slots)
-            {
-                int sx = slot.x;
-                int sy = slot.y;
-                if (sx < 0) e[0] = Math.max(e[0], -sx);
-                int rightOver = sx + 18 - naturalW;
-                if (rightOver > 0) e[1] = Math.max(e[1], rightOver);
-                if (sy < 0) e[2] = Math.max(e[2], -sy);
-                int bottomOver = sy + 18 - naturalH;
-                if (bottomOver > 0) e[3] = Math.max(e[3], bottomOver);
-            }
-        }
-
-        if (child instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
-        {
-            e[2] = Math.max(e[2], 28);
-        }
-
-        if (child instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
-            && me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat.isPresent())
-        {
-            e[1] = Math.max(e[1],
-                me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
-                    .WORKSPACE_PAD_RIGHT);
-            e[3] = Math.max(e[3],
-                me.guivnf.mods.windowedguis.compat.trashslot.TrashSlotCompat
-                    .WORKSPACE_PAD_BOTTOM);
-        }
-
-        java.util.List<net.minecraft.client.renderer.Rect2i> extra =
-            windowedguis$collectJeiCompatBounds();
-        if (extra != null && !extra.isEmpty())
-        {
-            AbstractContainerScreenAccessor acc2 = (AbstractContainerScreenAccessor) child;
-            int leftPos = acc2.windowedguis$getLeftPos();
-            int topPos  = acc2.windowedguis$getTopPos();
-            for (net.minecraft.client.renderer.Rect2i r : extra)
-            {
-                int rx = r.getX() - leftPos;
-                int ry = r.getY() - topPos;
-                int rw = r.getWidth();
-                int rh = r.getHeight();
-                if (rx < 0) e[0] = Math.max(e[0], -rx);
-                int rightOver = rx + rw - naturalW;
-                if (rightOver > 0) e[1] = Math.max(e[1], rightOver);
-                if (ry < 0) e[2] = Math.max(e[2], -ry);
-                int bottomOver = ry + rh - naturalH;
-                if (bottomOver > 0) e[3] = Math.max(e[3], bottomOver);
-            }
-        }
-
-        extentLeft = e[0];
-        extentRight = e[1];
-        extentTop = e[2];
-        extentBottom = e[3];
+        return originalTitle;
     }
 
-    private static final java.util.Map<Class<?>, java.lang.reflect.Method>
-        JEI_BOUNDS_METHOD_CACHE = new java.util.HashMap<>();
-    private static final java.lang.reflect.Method JEI_NO_METHOD;
-    static
+    private void showName()
     {
-        java.lang.reflect.Method sentinel;
-        try { sentinel = Object.class.getMethod("hashCode"); }
-        catch (NoSuchMethodException e) { throw new RuntimeException(e); }
-        JEI_NO_METHOD = sentinel;
+        WindowNames.Entry named = WindowNames.get(savedKey);
+        String name = Minecraft.getInstance().font.plainSubstrByWidth(named.name(), naturalW - TITLE_MARGIN);
+        ((ScreenAccessor) child).windowedguis$setTitle(named.hasName() ? new TextComponent(name) : originalTitle);
     }
-    private static final String[] JEI_BOUND_METHOD_NAMES = {
-        "getPanelBounds",
-        "getExtraWindowBounds"
-    };
 
-    private java.util.List<net.minecraft.client.renderer.Rect2i> windowedguis$collectJeiCompatBounds()
+    void applyName()
     {
-        java.lang.reflect.Method m = JEI_BOUNDS_METHOD_CACHE.computeIfAbsent(
-            child.getClass(), Tab::windowedguis$findJeiBoundsMethod);
-        if (m == JEI_NO_METHOD) return null;
+        showName();
+        child.resize(Minecraft.getInstance(), screenW(), naturalH);
+        afterInit();
+        WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
+    }
+
+    Component label()
+    {
+        WindowNames.Entry named = WindowNames.get(savedKey);
+        if (named.hasName()) return new TextComponent(named.name());
+        if (isPlayerInventory()) return new TranslatableComponent("container.inventory");
+        String title = originalTitle.getString().isEmpty() ? child.getClass().getSimpleName() : originalTitle.getString();
+        return new TextComponent(stateKey instanceof BlockPos pos ? title + " @ " + pos.toShortString() : title);
+    }
+
+    ContainerStatus status()
+    {
+        long now = Minecraft.getInstance().level == null ? 0 : Minecraft.getInstance().level.getGameTime();
+        if (now != statusTick) status = ContainerStatus.of(child.getMenu());
+        statusTick = now;
+        return status;
+    }
+
+    private void afterInit()
+    {
+        trashSlot = TrashSlotCompat.afterInit(child);
+        createProfileButtons();
+    }
+
+    private void createProfileButtons()
+    {
+        profileButtonsTop = TrashDock.bottomOf(this);
+        ScreenContext.runMenuOnly(this, () -> profileButtons =
+            InventoryProfilesCompat.createWindowButtons(child, naturalH, naturalH, profileButtonsTop));
+    }
+
+    void refreshProfileButtons()
+    {
+        if (profileButtons != null && TrashDock.bottomOf(this) != profileButtonsTop) createProfileButtons();
+    }
+
+    private boolean readNaturalSize()
+    {
+        AbstractContainerScreenAccessor access = (AbstractContainerScreenAccessor) child;
+        int width = access.windowedguis$getImageWidth();
+        int height = access.windowedguis$getImageHeight();
+        boolean changed = width != naturalW || height != naturalH;
+        naturalW = width;
+        naturalH = height;
+        return changed;
+    }
+
+    public boolean isPlayerInventory()
+    {
+        return child instanceof CreativeModeInventoryScreen || child.getMenu() instanceof InventoryMenu
+            || showsArmor && stateKey instanceof Class<?>;
+    }
+
+    InventoryCrop crop()
+    {
+        boolean wanted = WindowedGuisConfig.hideInventoryInContainers && initialized && !isPlayerInventory() && child.width == naturalW
+            && !WindowedGuisApi.keepsInventoryVisible(child.getClass());
+        if (!wanted) return null;
+        int layout = layoutHash();
+        if (layout != cropLayout)
+        {
+            cropLayout = layout;
+            crop = InventoryCropFinder.find(child, naturalW, naturalH,
+                gg -> HeldTooltips.during(() -> render(gg, -InventoryCrop.FAR_OUT, -InventoryCrop.FAR_OUT, 0f)));
+        }
+        return overlaid ? null : crop;
+    }
+
+    void render(GuiGraphics gg, int mouseX, int mouseY, float partial)
+    {
         try
         {
-            Object result = m.invoke(child);
-            if (!(result instanceof java.util.List<?> raw)) return null;
-            java.util.List<net.minecraft.client.renderer.Rect2i> out =
-                new java.util.ArrayList<>(raw.size());
-            for (Object o : raw)
-            {
-                if (o instanceof net.minecraft.client.renderer.Rect2i r) out.add(r);
-            }
-            return out;
-        }
-        catch (Throwable t)
-        {
-            return null;
-        }
-    }
-
-    private static java.lang.reflect.Method windowedguis$findJeiBoundsMethod(Class<?> cls)
-    {
-        for (String name : JEI_BOUND_METHOD_NAMES)
-        {
-            try
-            {
-                java.lang.reflect.Method m = cls.getMethod(name);
-                if (m.getParameterCount() == 0
-                    && java.util.List.class.isAssignableFrom(m.getReturnType()))
+            TrashSlotCompat.withoutHint(() ->
+                ScreenContext.runMenuOnly(this, () ->
                 {
-                    m.setAccessible(true);
-                    return m;
-                }
-            }
-            catch (NoSuchMethodException ignored) {}
+                    InventoryProfilesCompat.showButtons(profileButtons);
+                    WindowManager.getOrCreateDesktop().withFrameOf(child, () -> child.render(gg.pose(), mouseX, mouseY, partial));
+                }));
         }
-        return JEI_NO_METHOD;
-    }
-
-    private void windowedguis$walk(
-        java.util.List<? extends net.minecraft.client.gui.components.events.GuiEventListener> listeners,
-        int[] e, int depth)
-    {
-        if (depth > 4 || listeners == null) return;
-        for (net.minecraft.client.gui.components.events.GuiEventListener l : listeners)
+        finally
         {
-            int[] b = windowedguis$readBounds(l);
-            if (b != null && b[2] > 0 && b[3] > 0)
-            {
-                int wx = b[0], wy = b[1], ww = b[2], wh = b[3];
-                if (wx < 0) e[0] = Math.max(e[0], -wx);
-                int rightOver = wx + ww - naturalW;
-                if (rightOver > 0) e[1] = Math.max(e[1], rightOver);
-                if (wy < 0) e[2] = Math.max(e[2], -wy);
-                int bottomOver = wy + wh - naturalH;
-                if (bottomOver > 0) e[3] = Math.max(e[3], bottomOver);
-            }
-            if (l instanceof net.minecraft.client.gui.components.events.ContainerEventHandler ceh
-                && !(l instanceof net.minecraft.client.gui.screens.Screen))
-            {
-                try { windowedguis$walk(ceh.children(), e, depth + 1); }
-                catch (Throwable ignored) {}
-            }
+            InventoryProfilesCompat.showButtons(null);
         }
     }
 
-    private static final java.util.Map<Class<?>, java.lang.reflect.Method[]>
-        BOUND_METHODS_CACHE = new java.util.HashMap<>();
-    private static final java.lang.reflect.Method[] NO_METHODS = new java.lang.reflect.Method[0];
-
-    private static int[] windowedguis$readBounds(
-        net.minecraft.client.gui.components.events.GuiEventListener l)
+    void updateCrop()
     {
+        overlaid = false;
+        InventoryCrop found = crop();
+        overlaid = found != null && found.isOverlaid(child);
+        raisedTabs = found == null || overlaid ? List.of() : RaisedTabs.find(child, found, naturalW);
+        sideAreas = found == null || overlaid ? List.of() : RaisedTabs.findUnmoved(child, found, raisedTabs);
+    }
 
-        if (l instanceof net.minecraft.client.gui.components.AbstractWidget aw)
+    private int layoutHash()
+    {
+        int hash = 31 * (31 * naturalW + naturalH) + WindowManager.textureVersion();
+        for (Slot slot : child.getMenu().slots) hash = 31 * hash + (slot.isActive() ? slot.x * 1009 + slot.y : 1);
+        for (GuiEventListener listener : child.children())
         {
-            return new int[]{aw.x, aw.y, aw.getWidth(), aw.getHeight()};
+            if (listener instanceof AbstractWidget widget && widget.visible) hash = 31 * hash + widget.y * 1009 + widget.getHeight();
         }
+        return hash;
+    }
 
-        java.lang.reflect.Method[] ms = BOUND_METHODS_CACHE.computeIfAbsent(
-            l.getClass(), Tab::windowedguis$findBoundMethods);
-        if (ms == NO_METHODS) return null;
+    boolean refit(Minecraft mc)
+    {
+        if (!initialized || !readNaturalSize() && child.width == screenW()) return false;
+        int attempts = 0;
+        do child.resize(mc, screenW(), naturalH);
+        while ((readNaturalSize() || child.width != screenW()) && ++attempts < MAX_REFITS);
+        afterInit();
+        WindowManager.getOrCreateDesktop().scheduleWidgetSeparation();
+        return true;
+    }
+
+    private RecipeBookComponent recipeBook()
+    {
+        return child instanceof RecipeUpdateListener screen ? screen.getRecipeBookComponent() : null;
+    }
+
+    private boolean isRecipeBookOpen()
+    {
+        RecipeBookComponent book = recipeBook();
+        return book != null && book.isVisible();
+    }
+
+    private int screenW()
+    {
+        return isRecipeBookOpen() ? Math.max(naturalW, RECIPE_BOOK_SCREEN_W) : naturalW;
+    }
+
+    public int originX()
+    {
+        return child.width == naturalW ? 0 : ((AbstractContainerScreenAccessor) child).windowedguis$getLeftPos();
+    }
+
+    boolean ownsOutside(double x, double y)
+    {
+        double cmx = x - originX();
+        int reach = Math.max(64, Math.max(naturalW, naturalH));
+        if (isRecipeBookOpen() && x >= 0 && cmx < 0 && y >= 0 && y < naturalH) return true;
+        if (cmx < -reach || cmx >= naturalW + reach || y < -reach || y >= naturalH + reach) return false;
+        if (child instanceof CreativeModeInventoryScreen)
+        {
+            return cmx >= 0 && cmx < naturalW && y >= -CREATIVE_TAB_H && y < naturalH + CREATIVE_TAB_H;
+        }
+        if (InventoryProfilesCompat.isOver(profileButtons, x, y)) return true;
+        AbstractContainerScreenAccessor access = (AbstractContainerScreenAccessor) child;
+        int left = access.windowedguis$getLeftPos();
+        int top = access.windowedguis$getTopPos();
+        return access.windowedguis$hasClickedOutside(-reach, -reach, left, top, 0)
+            && !access.windowedguis$hasClickedOutside(x, y, left, top, 0);
+    }
+
+    void removeChild()
+    {
+        ShiftTarget.forget(this);
+        WindowManager.beginSuppressClose();
         try
         {
-            return new int[]{
-                (int) ms[0].invoke(l),
-                (int) ms[1].invoke(l),
-                (int) ms[2].invoke(l),
-                (int) ms[3].invoke(l)
-            };
+            ScreenEventBridge.closing(child);
+            child.removed();
         }
-        catch (Throwable t)
+        catch (RuntimeException e)
         {
-            return null;
+            WindowedGuisMod.LOGGER.error("Closing {} failed", child.getClass().getName(), e);
+        }
+        finally
+        {
+            WindowManager.endSuppressClose();
         }
     }
 
-    private static java.lang.reflect.Method[] windowedguis$findBoundMethods(Class<?> cls)
-    {
-        String[] names = {"getX", "getY", "getWidth", "getHeight"};
-        java.lang.reflect.Method[] out = new java.lang.reflect.Method[4];
-        for (int i = 0; i < 4; i++)
-        {
-            try
-            {
-                java.lang.reflect.Method m = cls.getMethod(names[i]);
-                if (m.getReturnType() != int.class || m.getParameterCount() != 0) return NO_METHODS;
-                m.setAccessible(true);
-                out[i] = m;
-            }
-            catch (NoSuchMethodException e)
-            {
-                return NO_METHODS;
-            }
-        }
-        return out;
-    }
-
-    private static java.lang.reflect.Method windowedguis$forgeCloneStackMethod;
-    private static boolean windowedguis$forgeCloneStackResolved;
-
-    private static ItemStack windowedguis$forgeCloneStack(
-        net.minecraft.world.level.block.state.BlockState bs,
-        net.minecraft.core.BlockPos pos,
-        net.minecraft.client.multiplayer.ClientLevel level)
-    {
-        if (!windowedguis$forgeCloneStackResolved)
-        {
-            try
-            {
-                windowedguis$forgeCloneStackMethod = net.minecraft.world.level.block.Block.class
-                    .getMethod("getCloneItemStack",
-                        net.minecraft.world.level.block.state.BlockState.class,
-                        net.minecraft.world.phys.HitResult.class,
-                        net.minecraft.world.level.BlockGetter.class,
-                        net.minecraft.core.BlockPos.class,
-                        net.minecraft.world.entity.player.Player.class);
-            }
-            catch (NoSuchMethodException ignored) {}
-            windowedguis$forgeCloneStackResolved = true;
-        }
-        if (windowedguis$forgeCloneStackMethod == null) return ItemStack.EMPTY;
-        try
-        {
-            net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-
-            net.minecraft.world.phys.BlockHitResult hit =
-                new net.minecraft.world.phys.BlockHitResult(
-                    new net.minecraft.world.phys.Vec3(
-                        pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5),
-                    net.minecraft.core.Direction.UP, pos, false);
-            Object r = windowedguis$forgeCloneStackMethod.invoke(
-                bs.getBlock(), bs, hit, level, pos, player);
-            return r instanceof ItemStack stack ? stack : ItemStack.EMPTY;
-        }
-        catch (Throwable t)
-        {
-            return ItemStack.EMPTY;
-        }
-    }
+    private BlockState iconState;
+    private ItemStack blockIcon;
 
     private ItemStack cachedEntityIcon;
 
-    private net.minecraft.world.entity.LivingEntity cachedLivingEntity;
+    private LivingEntity cachedLivingEntity;
     private long lastEntityResolveMs;
     private static final long ENTITY_RESOLVE_RETRY_MS = 1000L;
 
-    private net.minecraft.world.entity.LivingEntity windowedguis$resolveLivingEntity()
+    private LivingEntity resolveLivingEntity()
     {
-        if (!(stateKey instanceof java.util.UUID uuid)) return null;
+        if (!(stateKey instanceof UUID uuid)) return null;
         if (cachedLivingEntity != null && !cachedLivingEntity.isRemoved()) return cachedLivingEntity;
         long now = System.currentTimeMillis();
 
@@ -311,188 +322,143 @@ public final class Tab
         cachedLivingEntity = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return null;
-        try
+        if (findEntity(uuid) instanceof LivingEntity living) cachedLivingEntity = living;
+        return cachedLivingEntity;
+    }
+
+    private static Entity findEntity(UUID uuid)
+    {
+        for (Entity entity : Minecraft.getInstance().level.entitiesForRendering())
         {
-            for (net.minecraft.world.entity.Entity ent : mc.level.entitiesForRendering())
-            {
-                if (!uuid.equals(ent.getUUID())) continue;
-                if (ent instanceof net.minecraft.world.entity.LivingEntity le)
-                {
-                    cachedLivingEntity = le;
-                    return le;
-                }
-                return null;
-            }
+            if (uuid.equals(entity.getUUID())) return entity;
         }
-        catch (Throwable ignored) {}
         return null;
     }
 
-    private static final net.minecraft.resources.ResourceLocation
-        WINDOWEDGUIS_GLINT = new net.minecraft.resources.ResourceLocation(
-            "textures/misc/enchanted_item_glint.png");
+    private static final ResourceLocation
+        WINDOWEDGUIS_GLINT = new ResourceLocation(
+            "textures/misc/enchanted_glint_item.png");
 
-    private boolean windowedguis$renderPlayerFace(com.mojang.blaze3d.vertex.PoseStack ps,
+    private static final int GLINT_TEX = 128;
+    private static final long GLINT_U_PERIOD_MS = 13750L;
+    private static final long GLINT_V_PERIOD_MS = 3750L;
+
+    private boolean renderPlayerFace(GuiGraphics gg,
                                                    int x, int y, int size, boolean glint)
     {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
-        net.minecraft.resources.ResourceLocation skin;
-        try
-        {
-            skin = mc.player.getSkinTextureLocation();
-        }
-        catch (Throwable t)
-        {
-            return false;
-        }
-        com.mojang.blaze3d.systems.RenderSystem.setShader(
-            net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, skin);
+        ResourceLocation skin = mc.player.getSkinTextureLocation();
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 
-        net.minecraft.client.gui.GuiComponent.blit(ps, x, y, size, size, 8f, 8f, 8, 8, 64, 64);
+        gg.blit(skin, x, y, size, size, 8f, 8f, 8, 8, 64, 64);
 
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        net.minecraft.client.gui.GuiComponent.blit(ps, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        gg.blit(skin, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
+        RenderSystem.disableBlend();
 
         if (glint)
         {
-
-            com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, WINDOWEDGUIS_GLINT);
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(
-                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_COLOR,
-                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE,
-                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ZERO,
-                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.55f, 0.5f, 0.95f, 1.0f);
-            float scroll = (System.currentTimeMillis() % 3000L) / 3000.0f;
-            float uOff = scroll * 256f;
-            float vOff = scroll * 64f;
-            net.minecraft.client.gui.GuiComponent.blit(
-                ps, x, y, size, size, uOff, vOff, 64, 64, 256, 256);
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            RenderSystem.enableBlend();
+            RenderSystem.blendFuncSeparate(
+                GlStateManager.SourceFactor.SRC_COLOR,
+                GlStateManager.DestFactor.ONE,
+                GlStateManager.SourceFactor.ZERO,
+                GlStateManager.DestFactor.ONE);
+            RenderSystem.setShaderColor(0.55f, 0.5f, 0.95f, 1.0f);
+            long now = System.currentTimeMillis();
+            float uOff = (now % GLINT_U_PERIOD_MS) / (float) GLINT_U_PERIOD_MS * GLINT_TEX;
+            float vOff = (now % GLINT_V_PERIOD_MS) / (float) GLINT_V_PERIOD_MS * GLINT_TEX;
+            int window = Math.max(8, Math.min(GLINT_TEX, size * 2));
+            gg.blit(WINDOWEDGUIS_GLINT,
+                x, y, size, size, uOff, vOff, window, window, GLINT_TEX, GLINT_TEX);
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
         }
         return true;
     }
 
-    public void renderIcon(com.mojang.blaze3d.vertex.PoseStack ps, int x, int y, int size)
+    public void renderIcon(GuiGraphics gg, int x, int y, int size)
     {
-
-        if (child instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
+        Item chosen = WindowNames.get(savedKey).icon();
+        if (chosen != null)
         {
-            if (windowedguis$renderPlayerFace(ps, x, y, size, true)) return;
+            renderItemIcon(gg, new ItemStack(chosen), x, y, size);
+            return;
         }
-        else if (child instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
-        {
-            if (windowedguis$renderPlayerFace(ps, x, y, size, false)) return;
-        }
+        if (isPlayerInventory() && renderPlayerFace(gg, x, y, size, child instanceof CreativeModeInventoryScreen)) return;
 
-        net.minecraft.world.entity.LivingEntity le = windowedguis$resolveLivingEntity();
+        LivingEntity le = resolveLivingEntity();
         if (le != null)
         {
             float fit = Math.max(le.getBbHeight(), le.getBbWidth());
             int modelScale = Math.max(2, Math.round((size * 0.85f) / Math.max(0.25f, fit)));
             int anchorX = x + size / 2;
             int anchorY = y + size - Math.max(1, size / 16);
-            try
-            {
-                net.minecraft.client.gui.screens.inventory.InventoryScreen
-                    .renderEntityInInventory(anchorX, anchorY, modelScale, 0.0f, 0.0f, le);
-                return;
-            }
-            catch (Throwable ignored)
-            {
-
-            }
+            if (IconRenderCompat
+                    .renderEntity(gg.pose(), anchorX, anchorY, modelScale, le)) return;
         }
-        ItemStack icon = taskbarIcon();
+        renderItemIcon(gg, taskbarIcon(), x, y, size);
+    }
+
+    private static void renderItemIcon(GuiGraphics gg, ItemStack icon, int x, int y, int size)
+    {
         if (icon.isEmpty()) return;
-        Minecraft mc = Minecraft.getInstance();
         if (size == 16)
         {
-            mc.getItemRenderer().renderAndDecorateItem(icon, x, y);
+            IconRenderCompat.renderItem(gg.pose(), icon, x, y);
             return;
         }
         float scale = size / 16.0f;
-        com.mojang.blaze3d.vertex.PoseStack mv =
-            com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+        PoseStack mv =
+            RenderSystem.getModelViewStack();
         mv.pushPose();
         mv.translate(x, y, 0.0);
         mv.scale(scale, scale, 1.0f);
-        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
-        mc.getItemRenderer().renderAndDecorateItem(icon, 0, 0);
+        RenderSystem.applyModelViewMatrix();
+        IconRenderCompat.renderItem(gg.pose(), icon, 0, 0);
         mv.popPose();
-        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        RenderSystem.applyModelViewMatrix();
     }
 
     public ItemStack taskbarIcon()
     {
         Minecraft mc = Minecraft.getInstance();
-        if (stateKey instanceof net.minecraft.core.BlockPos pos && mc.level != null)
+        if (stateKey instanceof BlockPos pos && mc.level != null)
         {
-            try
+            BlockState state = mc.level.getBlockState(pos);
+            if (state != iconState)
             {
-                var bs = mc.level.getBlockState(pos);
-
-                ItemStack forge = windowedguis$forgeCloneStack(bs, pos, mc.level);
-                if (!forge.isEmpty()) return forge;
-
-                ItemStack picked = bs.getBlock().getCloneItemStack(mc.level, pos, bs);
-                if (picked != null && !picked.isEmpty()) return picked;
-
-                var item = bs.getBlock().asItem();
-                if (item != Items.AIR) return new ItemStack(item);
-
-                net.minecraft.resources.ResourceLocation blockId =
-                    net.minecraft.core.Registry.BLOCK.getKey(bs.getBlock());
-                if (blockId != null)
-                {
-                    net.minecraft.world.item.Item byId =
-                        net.minecraft.core.Registry.ITEM.get(blockId);
-                    if (byId != null && byId != Items.AIR) return new ItemStack(byId);
-                }
+                iconState = state;
+                blockIcon = BlockPicker.pick(mc.player, mc.level, state, pos);
+                if (blockIcon.isEmpty()) blockIcon = new ItemStack(state.getBlock());
+                if (blockIcon.isEmpty())
+                    blockIcon = new ItemStack(Registry.ITEM.get(Registry.BLOCK.getKey(state.getBlock())));
             }
-            catch (Throwable ignored) {}
+            if (!blockIcon.isEmpty()) return blockIcon;
         }
-        if (stateKey instanceof java.util.UUID uuid)
+        if (stateKey instanceof UUID uuid)
         {
+            if (cachedEntityIcon == null && mc.level != null)
+            {
+                Entity entity = findEntity(uuid);
+                SpawnEggItem egg = entity == null ? null : SpawnEggItem.byId(entity.getType());
+                if (egg != null) cachedEntityIcon = new ItemStack(egg);
+            }
             if (cachedEntityIcon != null) return cachedEntityIcon;
-            if (mc.level != null)
-            {
-                try
-                {
-                    for (net.minecraft.world.entity.Entity ent : mc.level.entitiesForRendering())
-                    {
-                        if (!uuid.equals(ent.getUUID())) continue;
-                        net.minecraft.world.item.SpawnEggItem egg =
-                            net.minecraft.world.item.SpawnEggItem.byId(ent.getType());
-                        if (egg != null)
-                        {
-                            cachedEntityIcon = new ItemStack(egg);
-                            return cachedEntityIcon;
-                        }
-                        break;
-                    }
-                }
-                catch (Throwable ignored) {}
-            }
         }
-        if (stateKey instanceof net.minecraft.world.item.Item it)
+        if (stateKey instanceof Item it)
         {
             return new ItemStack(it);
         }
 
-        if (child instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)
+        if (child instanceof CreativeModeInventoryScreen)
             return new ItemStack(Items.GRASS_BLOCK);
-        if (child instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
+        if (isPlayerInventory())
             return new ItemStack(Items.LEATHER_CHESTPLATE);
-        if (child instanceof net.minecraft.client.gui.screens.inventory.MerchantScreen)
+        if (child instanceof MerchantScreen)
             return new ItemStack(Items.EMERALD);
         return new ItemStack(Items.PAPER);
     }

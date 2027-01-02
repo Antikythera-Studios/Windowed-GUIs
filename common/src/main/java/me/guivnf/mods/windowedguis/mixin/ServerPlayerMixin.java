@@ -1,245 +1,112 @@
 package me.guivnf.mods.windowedguis.mixin;
 
-import me.guivnf.mods.windowedguis.server.ServerMenuTracker;
-import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import me.guivnf.mods.windowedguis.server.MenuSession;
+import me.guivnf.mods.windowedguis.server.MenuSessionHolder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Iterator;
-import java.util.Map;
 import java.util.OptionalInt;
 
 @Mixin(ServerPlayer.class)
-public abstract class ServerPlayerMixin
+public abstract class ServerPlayerMixin implements MenuSessionHolder
 {
+    @Shadow private int containerCounter;
 
-    @Redirect(method = "openMenu",
-              at = @At(value = "INVOKE",
-                       target = "Lnet/minecraft/server/level/ServerPlayer;closeContainer()V"))
-    private void windowedguis$skipCloseOnOpen(ServerPlayer self)
+    @Unique private MenuSession windowedguis$session;
+
+    @Override
+    public MenuSession windowedguis$menuSession()
     {
+        if (windowedguis$session == null)
+        {
+            windowedguis$session = new MenuSession((ServerPlayer) (Object) this);
+        }
+        return windowedguis$session;
+    }
 
+    @Inject(method = "restoreFrom", at = @At("TAIL"))
+    private void windowedguis$keepVersion(ServerPlayer before, boolean alive, CallbackInfo ci)
+    {
+        windowedguis$menuSession().keepVersion(((MenuSessionHolder) before).windowedguis$menuSession());
+    }
+
+    @Inject(method = "openMenu", at = @At("HEAD"))
+    private void windowedguis$beginOpenMenu(MenuProvider provider, CallbackInfoReturnable<OptionalInt> cir)
+    {
+        windowedguis$menuSession().setOpening(true);
     }
 
     @Inject(method = "openMenu", at = @At("RETURN"))
-    private void windowedguis$trackNewMenu(MenuProvider provider,
-                                            CallbackInfoReturnable<OptionalInt> cir)
+    private void windowedguis$endOpenMenu(MenuProvider provider, CallbackInfoReturnable<OptionalInt> cir)
     {
-        try
-        {
-            ServerPlayer self = (ServerPlayer) (Object) this;
-            AbstractContainerMenu m = self.containerMenu;
-            if (m != null && m != self.inventoryMenu)
-            {
-                ServerMenuTracker.getOrCreate(self).put(m.containerId, m);
-                me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                    "[WG-server] tracked menu id={} class={}",
-                    m.containerId, m.getClass().getSimpleName());
-                windowedguis$forceVanillaSynchronizer(self, m);
-            }
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG-server] trackNewMenu failed", t);
-        }
+        windowedguis$menuSession().setOpening(false);
     }
 
-    @org.spongepowered.asm.mixin.Unique
-    private static void windowedguis$forceVanillaSynchronizer(ServerPlayer player, AbstractContainerMenu menu)
+    @Inject(method = "openHorseInventory", at = @At("HEAD"))
+    private void windowedguis$beginOpenHorse(AbstractHorse horse, Container container, CallbackInfo ci)
     {
-        try
-        {
-            me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerMenuAccessor acc =
-                (me.guivnf.mods.windowedguis.mixin.accessor.AbstractContainerMenuAccessor) menu;
-            net.minecraft.world.inventory.ContainerSynchronizer current = acc.windowedguis$getSynchronizer();
-            if (current instanceof me.guivnf.mods.windowedguis.server.WindowedGuisSynchronizer) return;
-
-            if (current != null)
-            {
-                String name = current.getClass().getName();
-                if (name.startsWith("net.p3pp3rf1y.sophisticatedcore."))
-                {
-                    return;
-                }
-            }
-            me.guivnf.mods.windowedguis.server.WindowedGuisSynchronizer ours =
-                new me.guivnf.mods.windowedguis.server.WindowedGuisSynchronizer(player);
-            acc.windowedguis$setSynchronizerField(ours);
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG-server] forced WindowedGuisSynchronizer onto menu.id={} (was {})",
-                menu.containerId,
-                current == null ? "null" : current.getClass().getSimpleName());
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG-server] forceVanillaSynchronizer failed for menu.id=" + menu.containerId, t);
-        }
+        windowedguis$menuSession().setOpening(true);
     }
 
-    @Inject(method = "doCloseContainer", at = @At("HEAD"), cancellable = true)
-    private void windowedguis$preserveTrackedOnDirectClose(CallbackInfo ci)
+    @Inject(method = "openHorseInventory", at = @At("RETURN"))
+    private void windowedguis$endOpenHorse(AbstractHorse horse, Container container, CallbackInfo ci)
     {
-        ServerPlayer self = (ServerPlayer) (Object) this;
-        try
+        windowedguis$menuSession().setOpening(false);
+    }
+
+    @Inject(method = "initMenu", at = @At("HEAD"))
+    private void windowedguis$trackMenu(AbstractContainerMenu menu, CallbackInfo ci)
+    {
+        windowedguis$menuSession().track(menu);
+    }
+
+    @Inject(method = "nextContainerCounter", at = @At("TAIL"))
+    private void windowedguis$assignId(CallbackInfo ci)
+    {
+        while (windowedguis$menuSession().isIdInUse(containerCounter))
         {
-            AbstractContainerMenu cm = self.containerMenu;
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG-server] ServerPlayer.doCloseContainer called - containerMenu id={}",
-                cm != null ? cm.containerId : -1);
-            if (cm == null || cm == self.inventoryMenu) return;
-            Map<Integer, AbstractContainerMenu> map = ServerMenuTracker.get(self);
-            if (map == null) return;
-            if (map.get(cm.containerId) == cm)
-            {
-                me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                    "[WG-server] doCloseContainer SKIPPED - preserving tracked windowed menu id={}"
-                    + " (probably a mod bypassing openMenu calling doCloseContainer directly)",
-                    cm.containerId);
-                ci.cancel();
-            }
+            containerCounter = containerCounter % 100 + 1;
         }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG-server] preserveTrackedOnDirectClose failed", t);
-        }
+        windowedguis$menuSession().announceOrigin(containerCounter);
     }
 
     @Inject(method = "closeContainer", at = @At("HEAD"), cancellable = true)
-    private void windowedguis$onCloseContainer(CallbackInfo ci)
+    private void windowedguis$beginClose(CallbackInfo ci)
     {
-        me.guivnf.mods.windowedguis.server.BroadcastGuard.closeRequestedDuringBroadcast = true;
-        if (me.guivnf.mods.windowedguis.server.BroadcastGuard.inTrackedBroadcastLoop)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                "[WG-server] ServerPlayer.closeContainer called inside tracked broadcast - CANCELLED"
-                + " (let the broadcast wrapper close the right menu instead)");
-            ci.cancel();
-            return;
-        }
-        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-            "[WG-server] ServerPlayer.closeContainer called");
+        if (!windowedguis$menuSession().beginServerClose()) ci.cancel();
     }
 
-    @org.spongepowered.asm.mixin.Unique
-    private int windowedguis$periodicSyncTick = 0;
+    @Inject(method = "closeContainer", at = @At("RETURN"))
+    private void windowedguis$endClose(CallbackInfo ci)
+    {
+        windowedguis$menuSession().endServerClose();
+    }
+
+    @Inject(method = "doCloseContainer", at = @At("HEAD"), cancellable = true)
+    private void windowedguis$beforeRemoved(CallbackInfo ci)
+    {
+        if (!windowedguis$menuSession().beforeRemoved()) ci.cancel();
+    }
+
+    @Inject(method = "doCloseContainer", at = @At("TAIL"))
+    private void windowedguis$afterRemoved(CallbackInfo ci)
+    {
+        windowedguis$menuSession().afterRemoved();
+    }
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void windowedguis$tickAllMenus(CallbackInfo ci)
+    private void windowedguis$tickMenus(CallbackInfo ci)
     {
-        ServerPlayer self = (ServerPlayer) (Object) this;
-
-        try
-        {
-            AbstractContainerMenu active = self.containerMenu;
-            if (active != null && active != self.inventoryMenu)
-            {
-                Map<Integer, AbstractContainerMenu> map = ServerMenuTracker.getOrCreate(self);
-                if (!map.containsKey(active.containerId))
-                {
-                    map.put(active.containerId, active);
-                    int slotCount = active.slots == null ? -1 : active.slots.size();
-                    me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                        "[WG-server] late-tracked menu id={} class={} slots={} (bypassed openMenu)",
-                        active.containerId, active.getClass().getSimpleName(), slotCount);
-
-                    if (active.slots != null)
-                    {
-                        StringBuilder sb = new StringBuilder();
-                        int n = Math.min(active.slots.size(), 10);
-                        for (int i = 0; i < n; i++)
-                        {
-                            net.minecraft.world.item.ItemStack s = active.slots.get(i).getItem();
-                            sb.append(i).append(':');
-                            if (s.isEmpty()) sb.append("EMPTY");
-                            else sb.append(s.getCount()).append('x').append(
-                                net.minecraft.core.Registry.ITEM.getKey(s.getItem()).getPath());
-                            sb.append(' ');
-                        }
-                        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                            "[WG-server] late-tracked id={} slot-sample: {}",
-                            active.containerId, sb);
-                    }
-                    windowedguis$forceVanillaSynchronizer(self, active);
-                }
-            }
-        }
-        catch (Throwable t)
-        {
-            me.guivnf.mods.windowedguis.WindowedGuisMod.LOGGER.warn(
-                "[WG-server] late-track failed", t);
-        }
-
-        Map<Integer, AbstractContainerMenu> menus;
-        try { menus = ServerMenuTracker.get(self); }
-        catch (Throwable t) { return; }
-        if (menus == null || menus.isEmpty()) return;
-
-        boolean fullSync = (++windowedguis$periodicSyncTick % 100 == 0);
-
-        Iterator<Map.Entry<Integer, AbstractContainerMenu>> it = menus.entrySet().iterator();
-        while (it.hasNext())
-        {
-            Map.Entry<Integer, AbstractContainerMenu> e = it.next();
-            AbstractContainerMenu m = e.getValue();
-            try
-            {
-
-                windowedguis$forceVanillaSynchronizer(self, m);
-                if (m != self.containerMenu)
-                {
-                    me.guivnf.mods.windowedguis.server.BroadcastGuard.closeRequestedDuringBroadcast = false;
-                    me.guivnf.mods.windowedguis.server.BroadcastGuard.inTrackedBroadcastLoop = true;
-                    try
-                    {
-                        m.broadcastChanges();
-                    }
-                    finally
-                    {
-                        me.guivnf.mods.windowedguis.server.BroadcastGuard.inTrackedBroadcastLoop = false;
-                    }
-                    if (me.guivnf.mods.windowedguis.server.BroadcastGuard.closeRequestedDuringBroadcast)
-                    {
-
-                        me.guivnf.mods.windowedguis.WindowedGuisMod.debug(
-                            "[WG-server] dropping tracked menu id={} - its broadcastChanges triggered closeContainer",
-                            m.containerId);
-                        try { m.removed(self); } catch (Throwable ignored) {}
-                        try {
-                            self.connection.send(new ClientboundContainerClosePacket(m.containerId));
-                        } catch (Throwable ignored) {}
-                        it.remove();
-                        continue;
-                    }
-                }
-                if (fullSync)
-                {
-                    try { m.sendAllDataToRemote(); } catch (Throwable ignored) {}
-                }
-
-                double cfgDist = me.guivnf.mods.windowedguis.config.WindowedGuisServerConfig.autoCloseDistance;
-                if (cfgDist > 0
-                    && m != self.containerMenu
-                    && !m.stillValid(self))
-                {
-                    m.removed(self);
-                    self.connection.send(new ClientboundContainerClosePacket(m.containerId));
-                    it.remove();
-                }
-            }
-            catch (Throwable t)
-            {
-                if (m != self.containerMenu) it.remove();
-            }
-        }
+        windowedguis$menuSession().tick();
     }
 }

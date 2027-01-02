@@ -4,26 +4,36 @@
   "package": "me.guivnf.mods.windowedguis.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "AbstractContainerMenuMixin",
+    "ConnectionMixin",
     "ContainerOpenersCounterMixin",
+    "PlayerMixin",
     "ServerGamePacketListenerImplMixin",
-    "ServerPlayerMixin",
-    "accessor.AbstractContainerMenuAccessor"
+    "ServerPlayerGameModeMixin",
+    "ServerPlayerMixin"
   ],
   "client": [
+    "AbstractContainerScreenSlotMixin",
     "AbstractContainerScreenTooltipMixin",
+    "BlockableEventLoopMixin",
     "ClientPacketListenerMixin",
     "CreativeModeInventoryScreenMixin",
+    "GuiComponentMixin",
+    "JeiIconButtonMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
+    "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
     "RecipeBookComponentMixin",
+    "ReiSearchFieldMixin",
+    "RenderSystemMixin",
     "ScreenMixin",
+    "ScreenTooltipMixin",
     "accessor.AbstractContainerScreenAccessor",
     "accessor.CreativeModeInventoryScreenAccessor",
     "accessor.MouseHandlerAccessor",
-    "accessor.ScreenAccessor",
-    "compat.sophisticatedcore.SyncSlotStackMessageMixin",
-    "compat.sophisticatedcore.SyncContainerStacksMessageMixin"
+    "accessor.RecipeBookComponentAccessor",
+    "accessor.ScreenAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
